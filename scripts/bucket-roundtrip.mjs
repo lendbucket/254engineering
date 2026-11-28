@@ -26,6 +26,7 @@
  */
 
 import { auditClient, describeTarget } from "./lib/db-target.mjs";
+import { navigationVerdict } from "./lib/reachable.mjs";
 
 const BUCKET = "eng-messages";
 
@@ -40,6 +41,40 @@ const db = auditClient("bucket-roundtrip", { neverProduction: true });
 if (!db) {
   console.log("FAIL: no client. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
   process.exit(1);
+}
+
+/*
+ * UNREACHABLE IS NOT FAILED, THE SAME WAY sister-intake-audit SAYS IT.
+ *
+ * Robert's answer 13 of 2026-11-28 (issue #1, 7242473646). Run with nothing
+ * answering at SUPABASE_URL, every check below failed on a request that never
+ * got an answer, so the run read as a bucket refusing its own uploads and
+ * signatures. None of that had been measured.
+ *
+ * So the storage service is asked once, before anything is uploaded. Any HTTP
+ * answer at all, a refusal included, counts as reachable, because a service
+ * that answers and says no is a fact about it, measured further down. Only an
+ * error `navigationVerdict` names as no answer becomes COULD NOT TELL, and the
+ * run then exits zero having written nothing. Any other error is rethrown, so
+ * it stays loud.
+ */
+{
+  const unmeasured = [];
+  try {
+    await fetch(`${process.env.SUPABASE_URL}/storage/v1/bucket`, { redirect: "manual" });
+  } catch (err) {
+    const verdict = navigationVerdict(err);
+    if (!verdict.unreachable) throw err;
+    unmeasured.push(`the storage service at ${process.env.SUPABASE_URL} could not be reached: ${verdict.reason}${err?.cause?.code ? ` <- ${err.cause.code}` : ""}`);
+  }
+  if (unmeasured.length) {
+    console.log("");
+    for (const u of unmeasured) console.log(`  COULD NOT TELL: ${u}`);
+    console.log("");
+    console.log("  Nothing was uploaded and nothing was measured. That is not a pass and it is");
+    console.log("  not a failure; point SUPABASE_URL at a project that answers to measure it.");
+    process.exit(0);
+  }
 }
 
 /* A one pixel jpeg, so nothing here depends on a fixture file existing. */
