@@ -301,12 +301,25 @@ const PUBLIC_SUBJECTS = ROUTE_BUDGETS.map((r) => ({ ...r, session: "none", probe
  * than reporting that nobody measures it: those two routes carry a catalogue
  * and a checkout and are exactly the kind of page that grows quietly.
  */
+/*
+ * THE ONE SCREEN THAT NEEDS A HALF SESSION. Robert's answer 6 of 2026-11-24,
+ * given on issue #1 as 7242473646.
+ *
+ * /portal/mfa sits in the staff surface's public half, so the inventory hands
+ * it no session. With none it redirects to /portal/login, and with a full one
+ * to the home screen, so the gate reported it NOT MEASURED on every run (run
+ * 7082713762). It renders only for a session waiting on its second factor, so
+ * it is measured under exactly that: the "pending" role below, made by
+ * createProbe's pending option and minted fresh just before it is measured.
+ */
+const PENDING_SECOND_FACTOR_ROUTES = new Set(["/portal/mfa"]);
+
 const INVENTORY_SUBJECTS = allPages().map((page) => ({
   path: page.path,
   name: page.name,
-  session: page.session,
-  probe: page.probe,
-  role: page.role,
+  session: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "staff" : page.session,
+  probe: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "createProbe" : page.probe,
+  role: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "pending" : page.role,
   surface: page.surface,
   /* No kb: nothing outside the public site has a calibrated byte budget. */
 }));
@@ -391,6 +404,8 @@ const sessionErrors = {};
 /** The principal a route needs, as one key: "staff:engineer", "customer:". */
 const sessionKeyOf = (route) => `${route.session}:${route.role ?? ""}`;
 const probesMade = { staff: false, partner: false, customer: false };
+/* The pending probe's way to a fresh half session, by session key. See below. */
+const renewers = {};
 
 {
   const needed = NO_SESSION || SCOPE !== "all"
@@ -405,7 +420,16 @@ const probesMade = { staff: false, partner: false, customer: false };
   for (const key of needed) {
     const [kind, role] = key.split(":");
     try {
-      if (kind === "staff") {
+      if (kind === "staff" && role === "pending") {
+        /* An administrator with a real enrolled factor, signed in with its
+         * password alone. Its fault, if any, is kept so the refusal below names
+         * it rather than printing a bare "no session". */
+        const probe = await createProbe(BASE, "admin", "perf-audit", { pending: true });
+        probesMade.staff = true;
+        sessions[key] = probe?.cookie ? `eng_ops=${probe.cookie}` : null;
+        if (probe?.fault) sessionErrors[key] = probe.fault;
+        if (probe?.pendingCookie) renewers[key] = probe.pendingCookie;
+      } else if (kind === "staff") {
         const probe = await createProbe(BASE, role, "perf-audit");
         probesMade.staff = true;
         sessions[key] = probe?.cookie ? `eng_ops=${probe.cookie}` : null;
@@ -625,6 +649,25 @@ for (const route of MEASURED) {
    * not be made. It is never skipped, because a skip is a route nobody notices
    * is unmeasured, which is how this gate came to measure zero portal screens.
    */
+  /*
+   * A HALF SESSION IS MINTED HERE, NOT AT THE TOP. A pending session lives ten
+   * minutes and this gate runs for twenty five, so the one made with the other
+   * probes would have lapsed by the time /portal/mfa came round, and the screen
+   * would redirect to the sign in page and be NOT MEASURED for a reason that
+   * has nothing to do with it. A renewal that fails replaces the cookie with
+   * null and names why, so the refusal below says so.
+   */
+  if (renewers[sessionKeyOf(route)] && !NO_SESSION) {
+    const key = sessionKeyOf(route);
+    try {
+      const fresh = await renewers[key]();
+      sessions[key] = fresh.cookie ? `eng_ops=${fresh.cookie}` : null;
+      if (fresh.fault) sessionErrors[key] = fresh.fault;
+    } catch (err) {
+      sessions[key] = null;
+      sessionErrors[key] = String(err?.message ?? err).split(String.fromCharCode(10))[0];
+    }
+  }
   const cookie = route.session === "none" ? null : sessions[sessionKeyOf(route)];
   if (route.session !== "none" && !cookie) {
     rec(
