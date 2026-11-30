@@ -57,6 +57,15 @@ const THEME = {
   "--search-snippet-input-height": "44px",
   "--search-snippet-button-height": "44px",
   "--search-snippet-z-dropdown": "60",
+  /*
+   * THE SNIPPET'S OWN FLOOR IS WIDER THAN A SMALL PHONE. v0.0.25 sets
+   * `--search-snippet-min-width: 320px` on its host, and a 320px screen less
+   * the header's two 16px gutters leaves 288px, so the box ran from 16 to 336
+   * and every public page scrolled sideways at 320. Found by mobile-audit on
+   * board 46384605303, fourteen routes, one cause. The wrapper is already
+   * full width and capped at lg, so the host needs no floor of its own.
+   */
+  "--search-snippet-min-width": "0px",
 } as CSSProperties;
 
 /*
