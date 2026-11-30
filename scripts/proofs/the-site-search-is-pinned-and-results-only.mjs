@@ -83,6 +83,10 @@ check(
   "the header copy is hidden below lg, so the phone header is main's",
   /where === "header" \? "hidden lg:block /.test(comp),
 );
+check(
+  "the header copy is lifted to z-[60] always, over the z-50 navigation band, not only on focus",
+  /where === "header" \? "[^"]*\bz-\[60\]/.test(comp) && !/focus-within:z-/.test(comp),
+);
 
 // E. Both llms files, rendered, carry the MCP address.
 // llms.txt is rendered by its own GET handler. llms-full.txt is read in

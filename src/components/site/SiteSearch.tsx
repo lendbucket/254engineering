@@ -69,19 +69,30 @@ const THEME = {
 } as CSSProperties;
 
 /*
- * `relative focus-within:z-[60]`: THE RESULTS MUST PAINT OVER THE NAVIGATION
- * BAND, AND ONLY WHILE SOMEBODY IS SEARCHING. The band below the header is
- * `sticky top-0 z-50`, a positioned layer, and the snippet's own
+ * THE RESULTS MUST PAINT OVER THE NAVIGATION BAND. The band below the header
+ * is `sticky top-0 z-50`, a positioned layer, and the snippet's own
  * --search-snippet-z-dropdown only orders things inside its shadow root.
  * Unpositioned, this wrapper painted under the band and the results panel was
- * cut off at the white band's lower edge, at 390 and 1280, found by reading the
- * screenshots of 2026-11-30 rather than by any check.
+ * cut off at the white band's lower edge, found by reading the screenshots of
+ * 2026-11-30 rather than by any check.
  *
- * Not a plain z-[60]: the mobile menu sheet is `fixed z-50` INSIDE that band's
- * stacking context, so a search lifted above the band all the time would paint
- * over the open menu. Focus inside the shadow root matches :focus-within on the
- * host, so the search is lifted while it is typed in or its results are
- * tabbed through, and opening the menu moves focus away and drops it again.
+ * The first fix lifted it only on `focus-within`, so it would not paint over
+ * the phone menu sheet, which is `fixed z-50` inside that band. Robert read a
+ * 1280 screenshot with the results still behind the bar (2026-11-30): a panel
+ * left open once focus has moved drops back under it. Since the search left
+ * the phone header, that reason is gone. The header copy exists only from lg
+ * up, where there is no menu sheet, so it is lifted to z-[60] always. The
+ * sheet copy sits inside the sheet's own stacking context, where z-10 puts
+ * the panel over the sheet's links.
+ *
+ * "Error: Failed to fetch" OFF THE DOMAIN IS EXPECTED, NOT A FINDING. The
+ * Cloudflare instance's authorized hosts are 254engineering.com and
+ * www.254engineering.com (set by the chat, 2026-11-30). Read from its
+ * response headers that day: a preflight from either answers with
+ * Access-Control-Allow-Origin naming it, and one from localhost or a
+ * vercel.app preview answers with no such header, so the browser refuses the
+ * read and the snippet prints its own fetch error. On a local build, a
+ * preview or the board's server, that line is the authorized hosts working.
  */
 /*
  * TWO PLACES, ONE COMPONENT. Above lg it sits in the white header band. Below
@@ -94,9 +105,9 @@ const THEME = {
  * sheet is open.
  */
 export function SiteSearch({ where }: { where: "header" | "menu" }) {
-  const place = where === "header" ? "hidden lg:block lg:max-w-[420px] lg:flex-1" : "block";
+  const place = where === "header" ? "hidden lg:block lg:max-w-[420px] lg:flex-1 z-[60]" : "block z-10";
   return (
-    <div className={`relative min-h-[44px] w-full focus-within:z-[60] ${place}`}>
+    <div className={`relative min-h-[44px] w-full ${place}`}>
       <Script src={SITE_SEARCH_SCRIPT} type="module" strategy="lazyOnload" />
       <search-bar-snippet
         api-url={SITE_SEARCH_API_URL}
