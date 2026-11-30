@@ -5083,6 +5083,33 @@ export const APPLIED = [
       "returning timestamptz with search_path pinned, EXECUTE false for anon and authenticated and true for " +
       "service_role, and 0.04 s from the clock, every prediction met).",
   },
+  {
+    file: "0140_a_franchisee_waits_fourteen_full_days_after_the_fdd.sql", appliedBy: "apply_migration",
+    fingerprint: "9e264b58d224dcec608e5ab0b97bd9a5",
+    behaviour: "2dbdf2a2a19f929674672e1808a917ef",
+    /*
+     * PENDING BY RULING: Robert's add-on of 2026-11-29, item 5: "Migrations go
+     * to development only and are staged for my sitting. Nothing touches
+     * production." It goes to development on a request posted on issue #1,
+     * and to production in a sitting he runs. The branch carrying it does not
+     * merge before that sitting (CLAUDE.md 6b: a migration on main is never
+     * pending).
+     */
+    production: null,
+    proves: { column: { table: "eng_franchisees", name: "fdd_received_on" } },
+    note:
+      "Both figures read off scripts/fingerprint-at.mjs on 2026-11-29 on the chain to 0140, with 0139 reproducing " +
+      "its recorded pair first (14bdcbc9 at 1729 columns, 0cea3058 at 1718 facts). Shape 1729 to 1733 columns: " +
+      "fdd_received_on, fdd_version, fdd_recorded_by and fdd_recorded_at on eng_franchisees; tables unchanged at 130. " +
+      "Behaviour 1718 to 1722 facts: the whole-or-nothing check, the foreign key on fdd_recorded_by, the trigger " +
+      "function and its trigger.",
+    because:
+      "WRITTEN 2026-11-29 ON feat/franchise-billing, FOR ROBERT'S ADD-ON OF 2026-11-29, ITEM 1, AND HIS RULING FQ3 " +
+      "(issue #1, 7265982865): the FDD receipt date and version on the franchisee record, and a trigger that refuses " +
+      "an agreement day earlier than fifteen days after the receipt, the fourteen full days that follow it, and keeps " +
+      "a recorded receipt from changing. It asks only when the agreement or the receipt is written, so a row whose " +
+      "agreement predates it keeps working. Additive. Pending on production by his ruling; development on request.",
+  },
 ];
 
 /*

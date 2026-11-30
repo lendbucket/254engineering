@@ -12,7 +12,7 @@ import {
   setFranchiseeTerritory,
   type FranchiseeListQuery,
 } from "@/lib/franchisees";
-import { recordAgreement } from "@/lib/franchisee-onboarding";
+import { recordAgreement, recordFddReceipt } from "@/lib/franchisee-onboarding";
 import { statementFor } from "@/lib/franchise-statement";
 import { CAPACITY_FEE_LINE } from "@/lib/franchise-statement-rules";
 import { FRANCHISE_FEES_RULED_ON, FRANCHISE_FEE_READINGS_ON } from "@/config/franchise-fees";
@@ -141,6 +141,10 @@ async function handlePOST(request: NextRequest) {
   }
   if (action === "territory") {
     const result = await setFranchiseeTerritory(actor, { id: str(body.id), territoryId: str(body.territoryId), holds: body.holds === true });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
+  if (action === "fdd") {
+    const result = await recordFddReceipt(actor, { id: str(body.id), receivedOn: str(body.receivedOn), version: str(body.version) });
     return result.ok ? NextResponse.json(result) : bad(result.error, 422);
   }
   if (action === "agreement") {

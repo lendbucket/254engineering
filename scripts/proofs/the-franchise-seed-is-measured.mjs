@@ -61,11 +61,11 @@ function fakeDb(world) {
   return { from: table };
 }
 const whole = {
-  franchisee: { id: "f1", status: "onboarding", agreement_signed_on: "2026-11-02" },
+  franchisee: { id: "f1", status: "onboarding", agreement_signed_on: "2026-11-02", fdd_received_on: "2026-10-18" },
   territories: [{ territory_id: "t1" }],
   members: [{ profile_id: "p1" }],
   certificates: [{ kind: "general_liability" }, { kind: "auto" }, { kind: "workers_compensation" }],
-  second: { id: "f2", status: "onboarding", agreement_signed_on: null },
+  second: { id: "f2", status: "onboarding", agreement_signed_on: null, fdd_received_on: null },
   secondRows: { territories: [], members: [], certificates: [] },
 };
 
@@ -85,6 +85,9 @@ console.log("A  seededFranchisee says why");
   }
   const noAgreement = await seededFranchisee(fakeDb({ ...whole, franchisee: { ...whole.franchisee, agreement_signed_on: null } }));
   check("A: without an agreement it is not ok, and names it", !noAgreement.ok && noAgreement.why.includes("an agreement"), noAgreement.why);
+  /* 0140: the FDD receipt is part of a whole seed, recorded before its agreement. */
+  const noFdd = await seededFranchisee(fakeDb({ ...whole, franchisee: { ...whole.franchisee, fdd_received_on: null } }));
+  check("A: without an FDD receipt it is not ok, and names it", !noFdd.ok && noFdd.why.includes("an FDD receipt"), noFdd.why);
   const fewCerts = await seededFranchisee(fakeDb({ ...whole, certificates: whole.certificates.slice(0, 2) }));
   check("A: with two certificates of three it is not ok, and counts them", !fewCerts.ok && fewCerts.why.includes("has 2"), fewCerts.why);
 
@@ -98,13 +101,15 @@ console.log("A  seededFranchisee says why");
   }
   const signed = await seededFranchisee(fakeDb({ ...whole, second: { ...whole.second, agreement_signed_on: "2026-11-12" } }));
   check("A: a second franchisee that gained an agreement is not ok, and names it", !signed.ok && signed.why.includes("an agreement"), signed.why);
+  const received = await seededFranchisee(fakeDb({ ...whole, second: { ...whole.second, fdd_received_on: "2026-11-12" } }));
+  check("A: a second franchisee that gained an FDD receipt is not ok, and names it", !received.ok && received.why.includes("an FDD receipt"), received.why);
 }
 
 console.log("B  franchiseSeedScreens");
 {
   const screens = franchiseSeedScreens({ ok: true, id: "f1", onboardingId: "f2" });
   check("B: three views", screens.length === 3, screens.map((s) => s.path).join(", "));
-  check("B: the administrator's record of the second seed, whose agreement form is open", screens.some((s) => s.path === "/portal/franchisees?id=f2" && s.role === "admin"));
+  check("B: the administrator's record of the second seed, whose FDD receipt form is open", screens.some((s) => s.path === "/portal/franchisees?id=f2" && s.role === "admin"));
   check("B: the administrator's record of the seed, by its query string", screens.some((s) => s.path === "/portal/franchisees?id=f1" && s.role === "admin"));
   check("B: the owner's own screen, opened by the owner role", screens.some((s) => s.path === "/portal/franchise" && s.role === "franchisee_owner"));
   check("B: nothing when the seed is not whole", franchiseSeedScreens({ ok: false, why: "x" }).length === 0 && franchiseSeedScreens(null).length === 0);

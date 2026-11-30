@@ -13,9 +13,10 @@ import { currentActor } from "@/lib/ops-auth";
 import { can } from "@/lib/ops-authz";
 import { LIST_NOT_LOADED } from "@/lib/outcome-copy";
 import { MemberControls, NewFranchiseeForm, OfficeForm, StatusForm, TerritoryControls } from "./FranchiseesClient";
-import { AgreementForm, CertificateForm, WithdrawCertificate } from "./OnboardingClient";
+import { AgreementForm, CertificateForm, FddReceiptForm, WithdrawCertificate } from "./OnboardingClient";
 import { onboardingFor, type FranchiseeCertificate } from "@/lib/franchisee-onboarding";
-import { CERTIFICATE_KINDS, CERTIFICATE_KIND_LABEL } from "@/lib/franchisee-onboarding-rules";
+import { CERTIFICATE_KINDS, CERTIFICATE_KIND_LABEL, earliestAgreementDay } from "@/lib/franchisee-onboarding-rules";
+import { fddIssueSentence } from "@/config/franchise-fdd";
 import { statementFor } from "@/lib/franchise-statement";
 import { CAPACITY_FEE_LINE, type StatementRow } from "@/lib/franchise-statement-rules";
 import { moneyOr } from "@/lib/ops-money";
@@ -264,7 +265,7 @@ async function FranchiseeView({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           <Panel
             title="Onboarding"
-            description="Every step is met before it can start operating: the agreement signed, its certificates on file, its owner through the academy, and its technicians certified by the engineer."
+            description="Every step is met before it can start operating: the agreement signed, no sooner than 14 full days after it received the FDD, its certificates on file, its owner through the academy, and its technicians certified by the engineer."
           >
             {!onboarding.ok ? (
               <p role="alert" className="text-[14px] font-semibold text-[var(--ink)]">{onboarding.error}</p>
@@ -279,7 +280,18 @@ async function FranchiseeView({ id }: { id: string }) {
                     </li>
                   ))}
                 </ul>
-                {onboarding.onboarding.agreementSignedOn || ended ? null : <AgreementForm id={f.id} />}
+                {/* The FDD (0140; Robert's add-on of 2026-11-29, item 1): the issue date as configuration holds it, this franchisee's receipt, and the agreement form only once a receipt is on record. */}
+                <p className="mb-2 text-[14px] text-[var(--ink)]">
+                  <span className="font-semibold">FDD.</span>{" "}
+                  {onboarding.onboarding.fddReceivedOn
+                    ? `Received ${onboarding.onboarding.fddReceivedOn}, version ${onboarding.onboarding.fddVersion ?? "not named"}.`
+                    : "No FDD receipt is recorded for this franchisee."}{" "}
+                  <span className="text-[var(--secondary)]">{fddIssueSentence()}</span>
+                </p>
+                {onboarding.onboarding.fddReceivedOn || ended ? null : <FddReceiptForm id={f.id} />}
+                {onboarding.onboarding.agreementSignedOn || !onboarding.onboarding.fddReceivedOn || ended ? null : (
+                  <AgreementForm id={f.id} earliest={earliestAgreementDay(onboarding.onboarding.fddReceivedOn)} />
+                )}
                 <h3 className="mb-2 mt-4 text-[15px] font-semibold text-[var(--navy)]">Certificates of insurance</h3>
                 <DataTable
                   caption="Certificates of insurance"

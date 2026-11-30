@@ -500,9 +500,15 @@ const DIR = join(process.cwd(), "supabase", "migrations");
  * eng_ad_conversions, 1,678 to 1,729; tables 129 to 130. Read off
  * fingerprint-at.mjs on the chain to 0137, with 0136 reproducing its pair
  * first. Same commit.
+ *
+ * Moved by 0140, a franchisee waits fourteen full days after the FDD (Robert's
+ * add-on of 2026-11-29, item 1, and Fq3 of 7265982865): fdd_received_on,
+ * fdd_version, fdd_recorded_by and fdd_recorded_at on eng_franchisees, 1,729
+ * to 1,733; tables unchanged at 130. Read off fingerprint-at.mjs on the chain
+ * to 0140, with 0139 reproducing its pair first. Same commit.
  */
-const EXPECTED_FINGERPRINT = "14bdcbc9c50eb3706f17af611dc44735";
-const EXPECTED_COLUMNS = 1729;
+const EXPECTED_FINGERPRINT = "9e264b58d224dcec608e5ab0b97bd9a5";
+const EXPECTED_COLUMNS = 1733;
 const EXPECTED_TABLES = 130;
 /* 0063 adds two, the suspension triggers on eng_customer_users and eng_customer_accounts.
  * 0074 adds two: eng_partner_billing_touch and eng_partner_billing_events_immutable.
@@ -542,8 +548,11 @@ const EXPECTED_TABLES = 130;
  * to the audit log in the same transaction.
  * 0134 adds one, by Robert's answers 7 to 10 of 2026-11-14:
  * eng_no_access_visits_immutable, because a visit that could not get in is a
- * record of something that happened at a property. */
-const EXPECTED_TRIGGERS = 114;
+ * record of something that happened at a property.
+ * 0140 adds one, by Robert's add-on of 2026-11-29, item 1: eng_franchisees_fdd_wait,
+ * which refuses an agreement day inside the fourteen full days after the FDD and
+ * keeps a recorded FDD receipt from changing. */
+const EXPECTED_TRIGGERS = 115;
 /**
  * 0014 added eng_freeze_attribution and 0019 added two more, the partner
  * entry freeze and its delete refusal, which are trigger functions like the
@@ -632,8 +641,10 @@ const EXPECTED_TRIGGERS = 114;
  * eng_franchisee_certificate_audit, the two trigger functions of a franchisee's
  * certificates of insurance.
  * 82 since 0139, by Robert's answer 12 of 2026-11-21: eng_now, the database clock the
- * SOC 2 pack stamps itself with. */
-const EXPECTED_FUNCTIONS = 82;
+ * SOC 2 pack stamps itself with.
+ * 83 since 0140, by Robert's add-on of 2026-11-29, item 1: the trigger function
+ * eng_franchisee_fdd_wait_guard. */
+const EXPECTED_FUNCTIONS = 83;
 
 const out = [];
 const rec = (name, ok, note = "") => out.push({ name, ok, note });
