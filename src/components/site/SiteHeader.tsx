@@ -53,9 +53,9 @@ export function SiteHeader() {
 
             {/* The site search, results only (src/config/site-search.ts). In the
                 white band rather than the navy bar, because the bar's nine links
-                leave 14px spare at 1024. Below lg it takes its own full width row
-                under the mark, so the mobile menu button is untouched. */}
-            <SiteSearch />
+                leave 14px spare at 1024. Below lg it is not here: it lives in
+                the menu sheet (MobileNav), so the phone header is main's. */}
+            <SiteSearch where="header" />
 
             {/* v5 hides this below its 1020px branch. Kept out of the DOM flow on
                 small screens rather than hidden with CSS alone, because the

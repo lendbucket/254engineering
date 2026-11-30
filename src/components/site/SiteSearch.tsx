@@ -83,9 +83,20 @@ const THEME = {
  * host, so the search is lifted while it is typed in or its results are
  * tabbed through, and opening the menu moves focus away and drops it again.
  */
-export function SiteSearch() {
+/*
+ * TWO PLACES, ONE COMPONENT. Above lg it sits in the white header band. Below
+ * lg it lives in the menu sheet, so the header on a phone is exactly main's: a
+ * full width row under the mark added 86px to every page (a 62px host plus the
+ * 24px row gap) and put /insights/pre-purchase-home-inspection 53px over its
+ * 16000px ceiling at 390 on board 46384605303. Robert, 2026-11-30, answer 2 to
+ * 7275847616. The header copy is display:none below lg, so nothing of it is
+ * measured or tapped on a phone, and the sheet copy exists only while the
+ * sheet is open.
+ */
+export function SiteSearch({ where }: { where: "header" | "menu" }) {
+  const place = where === "header" ? "hidden lg:block lg:max-w-[420px] lg:flex-1" : "block";
   return (
-    <div className="relative min-h-[44px] w-full focus-within:z-[60] lg:max-w-[420px] lg:flex-1">
+    <div className={`relative min-h-[44px] w-full focus-within:z-[60] ${place}`}>
       <Script src={SITE_SEARCH_SCRIPT} type="module" strategy="lazyOnload" />
       <search-bar-snippet
         api-url={SITE_SEARCH_API_URL}

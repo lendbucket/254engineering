@@ -75,7 +75,14 @@ check("next.config.ts reads the host from that config rather than typing it", /f
 
 // D. The header renders it.
 const header = readFileSync("src/components/site/SiteHeader.tsx", "utf8");
-check("SiteHeader renders <SiteSearch />", /<SiteSearch\s*\/>/.test(header));
+check("SiteHeader renders <SiteSearch where=\"header\" />", /<SiteSearch where="header"\s*\/>/.test(header));
+// Below lg the search lives in the menu sheet (Robert, 2026-11-30, answer 2 to 7275847616).
+const menu = readFileSync("src/components/site/MobileNav.tsx", "utf8");
+check("MobileNav renders <SiteSearch where=\"menu\" /> in the sheet", /<SiteSearch where="menu"\s*\/>/.test(menu));
+check(
+  "the header copy is hidden below lg, so the phone header is main's",
+  /where === "header" \? "hidden lg:block /.test(comp),
+);
 
 // E. Both llms files, rendered, carry the MCP address.
 // llms.txt is rendered by its own GET handler. llms-full.txt is read in
