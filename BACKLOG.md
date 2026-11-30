@@ -4,6 +4,18 @@ Work that has been identified and deliberately not built yet. Nothing here is a
 commitment to a date. An item earns a place on this list by having a stated
 reason and, where one exists, the concrete incident that produced it.
 
+## SEALNORTH: THE PLATFORM LICENSED TO OTHER REGISTERED FIRMS, SCOPED, NOT BUILT
+
+Robert's ruling of 2026-11-29 (issue #1, 7265982865): build the white label for
+other TBPELS registered firms, scoping pass first, report only. The scope is
+`docs/sealnorth/scope.md`: all 130 tables derived from the migrations, every
+single-firm assumption in src with its file, sealing across firms, sign-up,
+billing, the staff role, shared database against one project per firm, and a
+phased plan. Not built: it waits on Robert's answers to the sixteen questions
+in its section 9, and phase 1 runs alone. The ruling itself is recorded in
+`docs/partner-program-decision.md` section 2a; the September rejection of
+unregistered parties presenting as the firm stands.
+
 ## THE FRANCHISE DOCUMENTS: GAPS FOR ROBERT AND HIS ATTORNEY
 
 Robert's overnight orders of 2026-11-10 into 2026-11-11, item 2. Internal
