@@ -70,6 +70,8 @@ const AFTER_0123 = [
   "0138_a_payment_received_outside_the_platform_is_recorded.sql",
   /* The database clock (Robert's answer 12, 2026-11-21): one function; it names no eng_prospects, read by grep. */
   "0139_eng_now_is_the_database_clock.sql",
+  /* The FDD wait (Robert's add-on of 2026-11-29, item 1): four eng_franchisees columns and a trigger; it names no eng_prospects, read by grep (0 matches). */
+  "0140_a_franchisee_waits_fourteen_full_days_after_the_fdd.sql",
 ];
 const following = at >= 0 ? files.slice(at + 1) : [];
 check(
