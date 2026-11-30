@@ -52,12 +52,16 @@ export async function replayChain() {
   return { db, files };
 }
 
-export async function applyStaged(db) {
-  const files = sqlFiles(STAGED_DIR);
+/** Applies the staged files in name order; `from` and `through` bound them by their two digit number. */
+export async function applyStaged(db, { from = "00", through = "99" } = {}) {
+  const files = sqlFiles(STAGED_DIR).filter((f) => f.slice(0, 2) >= from && f.slice(0, 2) <= through);
   for (const f of files) {
     try {
       await db.exec(readSource(join(STAGED_DIR, f)));
     } catch (err) {
+      // A file that opens its own transaction (08) leaves it aborted on failure, which would turn
+      // every later statement red for a reason that is not about the subject. Close it first.
+      await db.exec("rollback").catch(() => {});
       throw new Error(`${f} failed: ${String(err?.message ?? err).split("\n")[0]}`);
     }
   }
@@ -287,7 +291,7 @@ export async function foreignKeys(db) {
  */
 export async function firmlessUniqueKeys(db, tables) {
   const r = await db.query(`
-    select c.relname as tbl, i.relname as idx, con.conname as con, con.contype as kind,
+    select c.relname as tbl, i.relname as idx, con.conname as con, con.contype as kind, x.indexrelid::int as idxoid,
            x.indpred is not null as partial,
            pg_get_indexdef(x.indexrelid) as def,
            (select array_agg(a.attname order by k.ord) from unnest(x.indkey::int2[]) with ordinality k(n, ord)
@@ -310,6 +314,22 @@ export async function firmlessUniqueKeys(db, tables) {
     keys.push({ ...k, cols, expression });
   }
   return keys;
+}
+
+/** A unique key's name as PLATFORM_UNIQUE spells it: table(columns), an expression as expr. */
+export const uniqueKeyName = (k) => `${k.tbl}(${k.cols.map((c) => c ?? "expr").join(",")})`;
+
+/** The foreign keys that reference one unique index, with their delete rule. */
+export async function referencingKeys(db, idxoid) {
+  const r = await db.query(`
+    select f.conname as name, ch.relname as child, f.confdeltype as ondelete,
+           (select array_agg(a.attname order by k.ord) from unnest(f.conkey) with ordinality k(n, ord)
+              join pg_attribute a on a.attrelid = f.conrelid and a.attnum = k.n) as cols,
+           (select array_agg(a.attname order by k.ord) from unnest(f.confkey) with ordinality k(n, ord)
+              join pg_attribute a on a.attrelid = f.confrelid and a.attnum = k.n) as refcols
+      from pg_constraint f join pg_class ch on ch.oid = f.conrelid
+     where f.contype = 'f' and f.conindid = $1 order by ch.relname, f.conname`, [idxoid]);
+  return r.rows;
 }
 
 /** Writes the second firm's own row in sn_firms, when the staged files have created it. */

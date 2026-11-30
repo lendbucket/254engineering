@@ -71,6 +71,16 @@ export const SEALNORTH_OWN = {
 };
 
 /**
+ * Unique keys on a firm table that stay unique across the whole platform, on
+ * Robert's word. Keyed as `table(columns)`. The proof's route K exempts each by
+ * name, counts the exemptions, and fails if one stops matching a real key, so
+ * this list cannot quietly grow into the check covering nothing.
+ */
+export const PLATFORM_UNIQUE = {
+  "eng_profiles(id)": "Robert's answer 1 of 2026-11-29 (issue #1): one sign-in is one person in one firm (answer 5), so the sign-in's id is unique across the platform",
+};
+
+/**
  * Pinned as literals, as CLAUDE.md section 6c pins a ruling: the expectation
  * is never imported from what it checks. A new table on main moves the first
  * figure and the firm figure together, and that costs an edit here.
@@ -81,6 +91,7 @@ export const PINNED = {
   nullable: 7,
   firm: 112,
   deferred: 4,
+  platformUnique: 1,
 };
 
 /**

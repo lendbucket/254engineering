@@ -1,9 +1,9 @@
 /**
- * WRITES SEALNORTH PHASE 1'S STAGED FILES 03 TO 07, FROM THE REPLAYED CHAIN.
+ * WRITES SEALNORTH PHASE 1'S STAGED FILES 03 TO 08, FROM THE REPLAYED CHAIN.
  *
  *     node scripts/sealnorth/stage-phase1.mjs
  *
- * Files 01 and 02 are written by hand. These five touch 115 tables each, so
+ * Files 01 and 02 are written by hand. These six reach up to 115 tables each, so
  * they are derived rather than typed: a list of 115 names typed into SQL is the
  * memory problem one level down, and the first table added to main would be
  * missing from it. The generator replays supabase/migrations into PGlite,
@@ -20,9 +20,9 @@ import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import {
-  replayChain, baseTables, hasColumn, foreignKeys, firmlessUniqueKeys, STAGED_DIR, q,
+  replayChain, baseTables, hasColumn, foreignKeys, firmlessUniqueKeys, referencingKeys, uniqueKeyName, STAGED_DIR, q,
 } from "../lib/second-firm-fixture.mjs";
-import { classify, FIRM_ONE_ID, DEFERRED, NULLABLE } from "./tenancy-classes.mjs";
+import { classify, FIRM_ONE_ID, DEFERRED, NULLABLE, PLATFORM_UNIQUE, PINNED } from "./tenancy-classes.mjs";
 
 const { db, files } = await replayChain();
 const tables = await baseTables(db);
@@ -213,46 +213,165 @@ firm is known, and migrations, each named in a declared inventory.
 ${deferredNote}`) + "\n" + lines.join("\n") + "\n");
 }
 
-// ------------------------------------------------------------------ 07, per firm unique keys
+// ------------------------------------------------- 07 and 08, per firm unique keys, in two steps
+/*
+ * WHY TWO FILES. An upsert names its conflict target, and Postgres accepts the
+ * target only when an index matches it exactly. Twenty upserts in src name a
+ * key that becomes (firm_id, ...), so dropping the old key and adding the new
+ * one in one step would make all twenty fail until the application change
+ * deployed. 07 therefore only ADDS each firm scoped key as a new unique index
+ * beside the old one, so both targets resolve. The deploy that names firm_id
+ * in those upserts goes next. 08 then drops each firmless key and turns the
+ * new index into the constraint under the old name. No moment exists where an
+ * upsert has no index to match.
+ * scripts/proofs/a-firm-key-lands-before-its-firmless-key-goes.mjs proves it.
+ */
 {
   const keys = await firmlessUniqueKeys(db, scoped);
+  const add = [];
   const lines = [];
   const hand = [];
+  const exempt = [];
+  const shapes = { plain: 0, nullableIndex: 0, nullablePrimary: 0, referenced: 0 };
+  const coveredByName = new Map(covered.map((e) => [`${e.child}.${e.name}`, e]));
+  const ON_DELETE = { a: "no action", r: "restrict", c: "cascade" };
+  /*
+   * An index definition with firm_id first in its column list, and NULLS NOT
+   * DISTINCT after it when the table's firm is nullable, so two platform rows
+   * (null firm) still collide exactly as they do today. The column list is
+   * found by matching its parentheses, because an expression key such as
+   * lower(email) carries its own.
+   */
+  const rewriteIndex = (def, nullsNotDistinct) => {
+    const marker = "USING btree (";
+    const at = def.indexOf(marker);
+    if (at < 0) return null;
+    const open = at + marker.length - 1;
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < def.length; i += 1) {
+      if (def[i] === "(") depth += 1;
+      if (def[i] === ")") { depth -= 1; if (depth === 0) { close = i; break; } }
+    }
+    if (close < 0) return null;
+    return `${def.slice(0, open + 1)}firm_id, ${def.slice(open + 1, close + 1)}${nullsNotDistinct ? " NULLS NOT DISTINCT" : ""}${def.slice(close + 1)}`;
+  };
   for (const k of keys) {
     const nullableT = k.tbl in NULLABLE;
-    if (k.referenced) { hand.push(`- ${k.tbl} ${k.con ?? k.idx} (${k.cols.join(", ")}): a foreign key references it, so it is redrafted with that key`); continue; }
-    if (k.con) {
-      const kind = k.kind === "p" ? "primary key" : (nullableT ? "unique nulls not distinct" : "unique");
-      if (k.kind === "p" && nullableT) { hand.push(`- ${k.tbl} ${k.con}: a primary key cannot include a nullable firm_id`); continue; }
-      lines.push(`alter table public.${q(k.tbl)} drop constraint ${q(k.con)};`);
-      lines.push(`alter table public.${q(k.tbl)} add constraint ${q(k.con)} ${kind} (firm_id, ${k.cols.map(q).join(", ")});`);
+    const named = uniqueKeyName(k);
+    if (named in PLATFORM_UNIQUE) { exempt.push(`- ${named}: ${PLATFORM_UNIQUE[named]}`); continue; }
+    const t = `public.${q(k.tbl)}`;
+    // An expression key has a null column; it is only ever rewritten as an index, below, never through this.
+    const firmCols = k.expression ? null : `(firm_id, ${k.cols.map(q).join(", ")})`;
+
+    if (k.referenced) {
+      /*
+       * A key another table's foreign key points at. 05 already gave each such
+       * reference a same-firm twin on (firm_id, the reference). Here the twin
+       * and the original are both dropped, the key becomes firm scoped, and the
+       * twin is added back against it carrying the ORIGINAL's delete rule, so
+       * the reference behaves exactly as it does today, within one firm.
+       */
+      if (nullableT || !k.con) { hand.push(`- ${named}: a referenced key on a nullable table, or an index rather than a constraint`); continue; }
+      const refs = await referencingKeys(db, k.idxoid);
+      const twins = refs.map((r) => ({ r, twin: coveredByName.get(`${r.child}.${r.name}`) }));
+      const missing = twins.filter((x) => !x.twin || !(x.r.ondelete in ON_DELETE || x.r.ondelete === "n"));
+      if (missing.length) { hand.push(`- ${named}: ${missing.map((x) => `${x.r.child}.${x.r.name}`).join(", ")} has no same-firm twin in 05, or a delete rule this file does not carry`); continue; }
+      const parentUnique = short(`sn_${k.tbl}_firm_${k.cols.join("_")}_key`);
+      // 07 adds nothing here: 05's parentUnique is already the firm scoped key an upsert can name.
+      for (const { r } of twins) {
+        lines.push(`alter table public.${q(r.child)} drop constraint ${q(short(`sn_${r.child}_${r.cols.join("_")}_same_firm`))};`);
+        lines.push(`alter table public.${q(r.child)} drop constraint ${q(r.name)};`);
+      }
+      lines.push(`alter table ${t} drop constraint ${q(parentUnique)};`);
+      lines.push(`alter table ${t} drop constraint ${q(k.con)};`);
+      lines.push(`alter table ${t} add constraint ${q(k.con)} ${k.kind === "p" ? "primary key" : "unique"} ${firmCols};`);
+      for (const { r } of twins) {
+        const rule = r.ondelete === "n" ? `set null (${r.cols.map(q).join(", ")})` : ON_DELETE[r.ondelete];
+        lines.push(`alter table public.${q(r.child)} add constraint ${q(short(`sn_${r.child}_${r.cols.join("_")}_same_firm`))} foreign key (firm_id, ${r.cols.map(q).join(", ")}) references ${t} (firm_id, ${r.refcols.map(q).join(", ")}) on delete ${rule};`);
+      }
+      shapes.referenced += 1;
+    } else if (k.con && k.kind === "p" && nullableT) {
+      /*
+       * A primary key cannot hold a nullable column, and a platform row of
+       * this table carries a null firm. So the key becomes unique NULLS NOT
+       * DISTINCT on (firm_id, its columns): one row per firm and key, and one
+       * platform row per key, exactly the uniqueness it has today. Its columns
+       * stay NOT NULL. The table then has no primary key, which is stated
+       * rather than hidden; an upsert in src that names the old key changes to
+       * name the new one in phase 1's application work.
+       */
+      const fresh = short(`${k.tbl}_firm_key`);
+      add.push(`create unique index ${q(fresh)} on ${t} ${firmCols} nulls not distinct;`);
+      lines.push(`alter table ${t} drop constraint ${q(k.con)};`);
+      for (const c of k.cols) lines.push(`alter table ${t} alter column ${q(c)} set not null;`);
+      lines.push(`alter table ${t} add constraint ${q(fresh)} unique using index ${q(fresh)};`);
+      shapes.nullablePrimary += 1;
+    } else if (k.con) {
+      // The new index takes the old constraint's name when 08 turns it into the constraint.
+      const fresh = short(`${k.con}_firm`);
+      add.push(`create unique index ${q(fresh)} on ${t} ${firmCols}${nullableT ? " nulls not distinct" : ""};`);
+      lines.push(`alter table ${t} drop constraint ${q(k.con)};`);
+      lines.push(`alter table ${t} add constraint ${q(k.con)} ${k.kind === "p" ? "primary key" : "unique"} using index ${q(fresh)};`);
+      shapes.plain += 1;
     } else {
-      if (nullableT) { hand.push(`- ${k.tbl} ${k.idx}: a unique index on a nullable firm table needs nulls not distinct written by hand`); continue; }
-      const marker = "USING btree (";
-      if (!k.def.includes(marker)) { hand.push(`- ${k.tbl} ${k.idx}: not a btree index`); continue; }
+      const def = rewriteIndex(k.def, nullableT);
+      const fresh = short(`${k.idx}_firm`);
+      const named2 = def && def.replace(`CREATE UNIQUE INDEX ${k.idx} ON`, `CREATE UNIQUE INDEX ${q(fresh)} ON`);
+      if (!def || named2 === def) { hand.push(`- ${named} ${k.idx}: not a btree index this file can rewrite`); continue; }
+      add.push(`${named2};`);
       lines.push(`drop index public.${q(k.idx)};`);
-      lines.push(`${k.def.replace(marker, `${marker}firm_id, `)};`);
+      lines.push(`alter index public.${q(fresh)} rename to ${q(k.idx)};`);
+      if (nullableT) shapes.nullableIndex += 1; else shapes.plain += 1;
     }
   }
-  writeFileSync(join(STAGED_DIR, "07_a_unique_key_is_unique_within_its_firm.sql"), head("07", "A UNIQUE KEY IS UNIQUE WITHIN ITS FIRM. DESTRUCTIVE.", `A unique key that leaves the firm out is a route between firms: firm two's
+  const why = `A unique key that leaves the firm out is a route between firms: firm two's
 insert fails on 254's email or reference, and the failure tells firm two the
 row exists. It also stops two firms holding the same value, which they must
 (scope notes on eng_marketing_suppressions and eng_partner_agreements). Each
 of ${keys.length} keys found on the firm tables becomes the same key with firm_id first.
 A single column key whose column has a default (a generated uuid or a
 sequence) is not counted, because the caller never chooses it; guessable
-sequence ids are closed by column grants in phase 1's application work.
+sequence ids are closed by column grants in phase 1's application work.`;
+  writeFileSync(join(STAGED_DIR, "07_each_firm_key_lands_beside_its_firmless_key.sql"), head("07", "EACH FIRM KEY LANDS BESIDE ITS FIRMLESS KEY. ADDITIVE.", `${why}
+
+THIS FILE ONLY ADDS. ${add.length} unique indexes on (firm_id, the key's columns), each beside
+the key it will replace, so an upsert naming either target finds an index.
+The ${shapes.referenced} keys other tables reference need nothing here, because 05's unique key
+on (firm_id, the referenced columns) is already the firm scoped target.
+
+AFTER IT, BEFORE 08: the deploy in which the upserts in src that name these
+keys name firm_id as well (twenty at main today). 08 is not run until that
+deploy is live.`) + "\n" + add.join("\n") + "\n");
+  writeFileSync(join(STAGED_DIR, "08_the_firmless_keys_go.sql"), head("08", "THE FIRMLESS KEYS GO. DESTRUCTIVE.", `${why}
 
 THIS FILE DROPS CONSTRAINTS AND INDEXES, so under CLAUDE.md section 6b it
 never goes through the MCP: Robert runs it in the SQL editor in a sitting,
 from a dry run read before and a read back after, the procedure in
-docs/production-sitting-destructive.md. Each drop is immediately followed by
-its replacement, and the file runs in one transaction.
+docs/production-sitting-destructive.md. It runs in one transaction, and only
+after the deploy that names firm_id in every upsert on these keys (see 07).
+Each firmless key is dropped and 07's index becomes the constraint under the
+old name (USING INDEX), or takes the old index's name, so nothing reading a
+constraint or index by name has to change.
+
+Of the ${keys.length}: ${shapes.plain} take firm_id first as they stand; ${shapes.nullableIndex} unique indexes on
+a nullable firm table take firm_id first and NULLS NOT DISTINCT, so platform
+rows still collide with each other; ${shapes.nullablePrimary} primary keys on a nullable firm table
+become unique NULLS NOT DISTINCT, because a primary key cannot hold a
+nullable column; ${shapes.referenced} keys other tables reference become firm scoped, with each
+reference rebuilt on (firm_id, the reference) under its original delete rule.
+
+Kept unique across the whole platform, by name (scripts/sealnorth/tenancy-classes.mjs, PLATFORM_UNIQUE):
+${exempt.length ? exempt.join("\n") : "- none"}
 
 Keys left for hand drafting:
 ${hand.length ? hand.join("\n") : "- none"}`) + "\nbegin;\n" + lines.join("\n") + "\ncommit;\n");
-  console.log(`07: ${keys.length} firmless unique keys, ${lines.length / 2} redrafted, ${hand.length} left for hand drafting`);
-  for (const h of hand) console.log(`   ${h}`);
+  console.log(`07 and 08: ${keys.length} firmless unique keys, ${add.length} firm keys added in 07: ${shapes.plain} plain, ${shapes.nullableIndex} nullable index, ${shapes.nullablePrimary} nullable primary, ${shapes.referenced} referenced, ${exempt.length} exempt, ${hand.length} left for hand drafting`);
+  for (const h of [...exempt, ...hand]) console.log(`   ${h}`);
+  if (exempt.length !== PINNED.platformUnique || Object.keys(PLATFORM_UNIQUE).length !== PINNED.platformUnique) {
+    console.log(`REFUSED: ${exempt.length} keys matched PLATFORM_UNIQUE, which names ${Object.keys(PLATFORM_UNIQUE).length}, pinned ${PINNED.platformUnique}`);
+    process.exit(1);
+  }
 }
 
 console.log(`classes: firm ${cls.firm.length} (drafted ${drafted.length}, deferred ${cls.deferred.length}), nullable ${nullable.length}, platform ${cls.platform.length}`);

@@ -20,20 +20,33 @@ replay.
 | 04 | `04_a_row_never_moves_between_firms.sql` | the immutability trigger on those 115 tables | generated | no |
 | 05 | `05_a_child_names_only_its_own_firms_parent.sql` | 249 composite foreign keys on (firm_id, the reference), backed by unique (firm_id, the referenced columns) | generated | no |
 | 06 | `06_the_firm_role_reads_and_writes_its_own_rows.sql` | one policy and the table grants per table, for `eng_firm` only | generated | no |
-| 07 | `07_a_unique_key_is_unique_within_its_firm.sql` | 93 unique keys redrafted with firm_id first; 7 left for hand drafting, named in its header | generated | **yes**: Robert runs it in the SQL editor, per `docs/production-sitting-destructive.md` |
+| 07 | `07_each_firm_key_lands_beside_its_firmless_key.sql` | 97 unique indexes on (firm_id, the key), each beside the firmless key it replaces, so both conflict targets resolve | generated | no |
+| | **the deploy** | the 20 upserts in `src` that name a redrafted key name `firm_id` too | | |
+| 08 | `08_the_firmless_keys_go.sql` | each of the 99 firmless keys dropped; 07's index becomes the constraint under the old name. The two keys other tables reference become `primary key (firm_id, ...)`, with each reference rebuilt under its original delete rule | generated | **yes**: Robert runs it in the SQL editor, per `docs/production-sitting-destructive.md`, after the deploy is live |
 
-03 to 07 are written by `node scripts/sealnorth/stage-phase1.mjs` from a replay of the chain.
+03 to 08 are written by `node scripts/sealnorth/stage-phase1.mjs` from a replay of the chain.
 Edit the generator or `scripts/sealnorth/tenancy-classes.mjs`, never the output.
+
+**Why 07 and 08 are two files.** An upsert names its conflict target, and Postgres accepts it only
+when an index matches exactly. Replacing a key in one step would make all 20 of those upserts fail
+between the migration and the deploy. `scripts/proofs/a-firm-key-lands-before-its-firmless-key-goes.mjs`
+proves the order by asking the planner about every upsert it sweeps from `src`: after 07, both the
+target `src` names today and the one with `firm_id` first resolve; after 08, only the second does.
+
+**One key stays unique across the platform**, on Robert's answer 1 of 2026-11-29: `eng_profiles(id)`,
+because one sign-in is one person in one firm. It is named in `PLATFORM_UNIQUE` in
+`tenancy-classes.mjs`, pinned at one, and the proof fails if the name stops matching a real key.
 
 ## Before they become migrations
 
 1. Window 1's franchise migrations are on main, 0140 included.
 2. The four franchise tables come out of `DEFERRED` in `tenancy-classes.mjs`, the generator is
    re-run, and the 13 franchise foreign keys and 4 franchise keys it skipped are drafted.
-3. The seven files are renumbered after the last migration on main and moved into
-   `supabase/migrations` on their own stage branch, each with its ledger entry.
-4. They are applied to development first, the proof runs against the chain with no flag, and
-   they reach production only in a sitting, 07 by Robert's hand.
+3. 01 to 07 are renumbered after the last migration on main and moved into `supabase/migrations`
+   on their own stage branch, each with its ledger entry. 08 goes on a later branch of its own,
+   because it merges only after the deploy that names `firm_id` in the upserts.
+4. They are applied to development first and the proofs run against the chain with no flag. They
+   reach production only in a sitting: 01 to 07 in one, then the deploy, then 08 by Robert's hand.
 
 The proof also needs the application side before it passes, which no migration provides: check A,
 a firm path in `src/lib/supabase.ts` (`supabaseForFirm`). Today 150 files under `src` call

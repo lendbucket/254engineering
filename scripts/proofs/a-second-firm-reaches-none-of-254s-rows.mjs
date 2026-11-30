@@ -42,7 +42,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const fx = await import("../lib/second-firm-fixture.mjs");
-const { classify, FIRM_ONE_ID, FIRM_TWO_ID, SEALNORTH_OWN } = await import("../sealnorth/tenancy-classes.mjs");
+const { classify, FIRM_ONE_ID, FIRM_TWO_ID, SEALNORTH_OWN, PLATFORM_UNIQUE, PINNED } = await import("../sealnorth/tenancy-classes.mjs");
 
 const STAGED = process.argv.includes("--staged");
 let wrong = 0;
@@ -352,9 +352,23 @@ check("B. a request for a firm runs as a role that cannot bypass row level secur
 
 // ---------------------------------------------------------------- K. a unique key that leaves the firm out
 {
-  const keys = await fx.firmlessUniqueKeys(db, firmTables);
+  /*
+   * Robert's answer 1 of 2026-11-29: eng_profiles(id) stays unique across the
+   * platform, because one sign-in is one person in one firm. Exempted by name
+   * from PLATFORM_UNIQUE, never by pattern, and counted. The exemption is
+   * itself checked: every name in it must still match a key this scan finds,
+   * so a renamed or dropped key cannot leave an exemption that excuses
+   * whatever later takes its name, and the count is pinned.
+   */
+  const found = await fx.firmlessUniqueKeys(db, firmTables);
+  const exempted = found.filter((k) => fx.uniqueKeyName(k) in PLATFORM_UNIQUE);
+  const keys = found.filter((k) => !(fx.uniqueKeyName(k) in PLATFORM_UNIQUE));
+  const unmatched = Object.keys(PLATFORM_UNIQUE).filter((n) => !exempted.some((k) => fx.uniqueKeyName(k) === n));
   check("K. no unique key on a firm table leaves the firm out, so no write can learn that 254's row exists", keys.length === 0,
-    keys.length ? `${keys.length} keys on ${new Set(keys.map((k) => k.tbl)).size} tables: ${list(keys.map((k) => `${k.tbl}(${k.cols.map((c) => c ?? "expr").join(",")})`))}` : "none");
+    `${keys.length ? `${keys.length} keys on ${new Set(keys.map((k) => k.tbl)).size} tables: ${list(keys.map(fx.uniqueKeyName))}` : "none"}; ${exempted.length} kept platform wide by name: ${exempted.map(fx.uniqueKeyName).join(", ") || "none"}`);
+  check("K. and every platform wide exemption names a key that exists, exactly as many as are pinned",
+    unmatched.length === 0 && exempted.length === PINNED.platformUnique && Object.keys(PLATFORM_UNIQUE).length === PINNED.platformUnique,
+    `${exempted.length} matched of ${Object.keys(PLATFORM_UNIQUE).length} named, pinned ${PINNED.platformUnique}${unmatched.length ? `; matching no key: ${unmatched.join(", ")}` : ""}`);
 }
 
 // ---------------------------------------------------------------- L. definer functions
