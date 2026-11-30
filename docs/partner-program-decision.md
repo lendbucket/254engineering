@@ -76,6 +76,29 @@ let somebody else break it.
 session is asked for white label, the answer is a new conversation with the board
 or an attorney, not a boolean.
 
+### 2a. Licensing the platform to registered firms: approved. Robert's ruling, 19:15 Central, 2026-11-29
+
+Recorded on issue #1 as comment 7265982865, in the chat record's words: "**Robert's ruling: build
+it.** The software is licensed to OTHER engineering firms, each holding its own TBPELS firm
+registration and its own PEs. This is distinct from the September rejection in
+`docs/partner-program-decision.md`, which was about letting an UNREGISTERED party present as the
+engineering firm. That rejection stands." The product is named **SealNorth**.
+
+**What is approved.** A firm that holds its own active TBPELS firm registration, with its own PEs in
+responsible charge, its own Stripe account, its own brand and domain and its own customers, may run
+its practice on this platform under its own name. That firm is the engineering firm its customers
+buy from. 254 is one such firm. The scope is `docs/sealnorth/scope.md`.
+
+**What still stands, unchanged.** Section 2 above: no party without its own registration ever
+presents as the engineering firm, on any surface, and that is not a configuration flag. In SealNorth
+terms, a firm is created only after its registration is verified, and no firm, no SealNorth staff
+member and no partner can seal, or present work as sealed, under another firm's registration.
+
+**Why the two do not conflict.** Section 2 rests on Texas Occupations Code 1001.405: an entity may not
+offer engineering services unless it is registered. A SealNorth firm is registered, and offers under
+its own registration. What section 2 refused was an unregistered partner borrowing 254's. Section 1's
+referral model for partners is untouched, and franchisees stay inside 254.
+
 ---
 
 ## 3. Two questions for the operator, not for me
