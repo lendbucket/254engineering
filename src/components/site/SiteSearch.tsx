@@ -1,0 +1,77 @@
+import Script from "next/script";
+import type { CSSProperties, DetailedHTMLProps, HTMLAttributes } from "react";
+import { SITE_SEARCH_API_URL, SITE_SEARCH_SCRIPT } from "@/config/site-search";
+
+/**
+ * THE SITE SEARCH BAR, Cloudflare's `search-bar-snippet`, results only.
+ * Everything about the endpoint, the pinned version and why it is results
+ * only is written once, in src/config/site-search.ts.
+ *
+ * WHY `lazyOnload`. The module is about 20 KB compressed and nothing on the
+ * page needs it before the masthead has painted, so it loads during browser
+ * idle time after the load event, the same way Google's tag does
+ * (src/components/site/Analytics.tsx). Until it arrives the element is an
+ * unknown tag, so the wrapper reserves the input's height and the header does
+ * not move when it upgrades.
+ *
+ * THE COLOURS ARE THE SITE'S. The snippet's own defaults are a blue primary
+ * and Bootstrap greys. Each variable below is set to a token from
+ * globals.css, and text on white is slate ink or slate muted, both above
+ * 4.5:1. Outer styles on the host element win over the component's `:host`
+ * rules, which is what lets these apply. `theme="light"` because the header
+ * band is white in every mode the site has.
+ *
+ * WHAT THE PINNED BUILD CANNOT CHANGE, recorded rather than discovered.
+ * v0.0.25's search bar observes seven attributes (api-url, placeholder,
+ * max-results, debounce-ms, theme, hide-branding, show-url) and no
+ * `translations`, so its loading lines ("Finding the best matches..." and
+ * nine others), its "Found 10 results" count and its "Powered by Cloudflare
+ * AI Search" line render as Cloudflare wrote them, inside its shadow root.
+ * Branding is left on: hiding another company's attribution is a ruling.
+ */
+
+declare module "react" {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      "search-bar-snippet": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
+        placeholder?: string;
+        theme?: "light" | "dark" | "auto";
+      };
+    }
+  }
+}
+
+const THEME = {
+  "--search-snippet-primary-color": "var(--color-slate)",
+  "--search-snippet-primary-hover": "var(--color-slate-soft)",
+  "--search-snippet-background": "#ffffff",
+  "--search-snippet-surface": "#ffffff",
+  "--search-snippet-text-color": "var(--color-slate-ink)",
+  "--search-snippet-text-secondary": "var(--color-slate-muted)",
+  "--search-snippet-text-description": "var(--color-slate-muted)",
+  "--search-snippet-border-color": "var(--color-slate-muted)",
+  "--search-snippet-hover-background": "var(--color-brass-tint)",
+  "--search-snippet-focus-ring": "rgba(1, 39, 88, 0.35)",
+  "--search-snippet-font-family": "var(--font-sans)",
+  "--search-snippet-input-height": "44px",
+  "--search-snippet-button-height": "44px",
+  "--search-snippet-z-dropdown": "60",
+} as CSSProperties;
+
+export function SiteSearch() {
+  return (
+    <div className="min-h-[44px] w-full lg:max-w-[420px] lg:flex-1">
+      <Script src={SITE_SEARCH_SCRIPT} type="module" strategy="lazyOnload" />
+      <search-bar-snippet
+        api-url={SITE_SEARCH_API_URL}
+        placeholder="Search 254engineering.com"
+        max-results="10"
+        show-url="true"
+        theme="light"
+        style={THEME}
+        className="block w-full"
+      />
+    </div>
+  );
+}

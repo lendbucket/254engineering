@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { MobileNav } from "./MobileNav";
+import { SiteSearch } from "./SiteSearch";
 import { partnerLink, primaryNav } from "./nav";
 import { business } from "@/config/business";
 import { isPrelaunch } from "@/lib/launch";
@@ -49,6 +50,12 @@ export function SiteHeader() {
             <Link href="/" aria-label={`${business.name} home`} className="shrink-0">
               <Wordmark height={72} className="h-[58px] w-auto sm:h-[72px] lg:h-[84px]" />
             </Link>
+
+            {/* The site search, results only (src/config/site-search.ts). In the
+                white band rather than the navy bar, because the bar's nine links
+                leave 14px spare at 1024. Below lg it takes its own full width row
+                under the mark, so the mobile menu button is untouched. */}
+            <SiteSearch />
 
             {/* v5 hides this below its 1020px branch. Kept out of the DOM flow on
                 small screens rather than hidden with CSS alone, because the
