@@ -11,8 +11,10 @@ other TBPELS registered firms, scoping pass first, report only. The scope is
 `docs/sealnorth/scope.md`: all 130 tables derived from the migrations, every
 single-firm assumption in src with its file, sealing across firms, sign-up,
 billing, the staff role, shared database against one project per firm, and a
-phased plan. Not built: it waits on Robert's answers to the sixteen questions
-in its section 9, and phase 1 runs alone. The ruling itself is recorded in
+phased plan. Not built. Robert answered all sixteen questions in its section 9
+"yes, as recommended" on 2026-11-29. Phase 1 runs alone and starts only after
+window 1's franchise migrations are on main. The SealNorth fee (question 4) and
+the exit period (question 15) are figures still his. The ruling itself is recorded in
 `docs/partner-program-decision.md` section 2a; the September rejection of
 unregistered parties presenting as the firm stands.
 
