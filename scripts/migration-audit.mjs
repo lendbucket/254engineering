@@ -506,10 +506,17 @@ const DIR = join(process.cwd(), "supabase", "migrations");
  * fdd_version, fdd_recorded_by and fdd_recorded_at on eng_franchisees, 1,729
  * to 1,733; tables unchanged at 130. Read off fingerprint-at.mjs on the chain
  * to 0140, with 0139 reproducing its pair first. Same commit.
+ *
+ * Moved by 0141, a franchisee is invoiced what its statement says (Robert's
+ * add-on of 2026-11-29, items 2 and 3): billing_email, stripe_customer_ref and
+ * stripe_customer_livemode on eng_franchisees and the 17 columns of the new
+ * eng_franchise_invoices, 1,733 to 1,753; tables 130 to 131. Read off
+ * fingerprint-at.mjs on the chain to 0141, with 0140 reproducing its pair
+ * first. Same commit.
  */
-const EXPECTED_FINGERPRINT = "9e264b58d224dcec608e5ab0b97bd9a5";
-const EXPECTED_COLUMNS = 1733;
-const EXPECTED_TABLES = 130;
+const EXPECTED_FINGERPRINT = "552def677b07c65a6659f34344070e7b";
+const EXPECTED_COLUMNS = 1753;
+const EXPECTED_TABLES = 131;
 /* 0063 adds two, the suspension triggers on eng_customer_users and eng_customer_accounts.
  * 0074 adds two: eng_partner_billing_touch and eng_partner_billing_events_immutable.
  * 0075 adds one: eng_payment_events_guarded.
@@ -551,8 +558,11 @@ const EXPECTED_TABLES = 130;
  * record of something that happened at a property.
  * 0140 adds one, by Robert's add-on of 2026-11-29, item 1: eng_franchisees_fdd_wait,
  * which refuses an agreement day inside the fourteen full days after the FDD and
- * keeps a recorded FDD receipt from changing. */
-const EXPECTED_TRIGGERS = 115;
+ * keeps a recorded FDD receipt from changing.
+ * 0141 adds two, by Robert's add-on of 2026-11-29, item 2: eng_franchisees_billing_guard,
+ * which keeps a recorded Stripe customer from changing, and eng_franchise_invoices_guard,
+ * which lets only an invoice's standing in Stripe move and refuses its deletion. */
+const EXPECTED_TRIGGERS = 117;
 /**
  * 0014 added eng_freeze_attribution and 0019 added two more, the partner
  * entry freeze and its delete refusal, which are trigger functions like the
@@ -643,8 +653,10 @@ const EXPECTED_TRIGGERS = 115;
  * 82 since 0139, by Robert's answer 12 of 2026-11-21: eng_now, the database clock the
  * SOC 2 pack stamps itself with.
  * 83 since 0140, by Robert's add-on of 2026-11-29, item 1: the trigger function
- * eng_franchisee_fdd_wait_guard. */
-const EXPECTED_FUNCTIONS = 83;
+ * eng_franchisee_fdd_wait_guard.
+ * 85 since 0141, by Robert's add-on of 2026-11-29, item 2: the trigger functions
+ * eng_franchisee_billing_guard and eng_franchise_invoice_guard. */
+const EXPECTED_FUNCTIONS = 85;
 
 const out = [];
 const rec = (name, ok, note = "") => out.push({ name, ok, note });

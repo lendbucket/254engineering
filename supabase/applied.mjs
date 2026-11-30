@@ -5108,7 +5108,35 @@ export const APPLIED = [
       "(issue #1, 7265982865): the FDD receipt date and version on the franchisee record, and a trigger that refuses " +
       "an agreement day earlier than fifteen days after the receipt, the fourteen full days that follow it, and keeps " +
       "a recorded receipt from changing. It asks only when the agreement or the receipt is written, so a row whose " +
-      "agreement predates it keeps working. Additive. Pending on production by his ruling; development on request.",
+      "agreement predates it keeps working. Additive. Pending on production by his ruling; development on request. " +
+      "ON DEVELOPMENT SINCE 2026-11-30 (issue #1, 7268125575, on request 7267618720: apply_migration from 12c73de, " +
+      "shape 9e264b58 at 1,733 columns and 130 tables, role grants 204 unchanged, the four columns present and null " +
+      "on both rows, the check and the trigger present, the function's search_path pinned, EXECUTE false for anon and " +
+      "authenticated, every prediction met). Production in Robert's sitting of 2026-11-30 (7270610305, answer 2).",
+  },
+  {
+    file: "0141_a_franchisee_is_invoiced_what_its_statement_says.sql", appliedBy: "apply_migration",
+    fingerprint: "552def677b07c65a6659f34344070e7b",
+    behaviour: "c0a523b52090199b28bf50c0f5aaeaca",
+    /*
+     * PENDING BY RULING, as 0140: Robert's add-on of 2026-11-29, item 5,
+     * "Migrations go to development only and are staged for my sitting." The
+     * branch carrying it does not merge before that sitting.
+     */
+    production: null,
+    proves: { table: "eng_franchise_invoices" },
+    note:
+      "Both figures read off scripts/fingerprint-at.mjs on 2026-11-30 on the chain to 0141, with 0140 reproducing " +
+      "its recorded pair first (9e264b58 at 1733 columns, 2dbdf2a2 at 1722 facts). Shape 1733 to 1753 columns: " +
+      "billing_email, stripe_customer_ref and stripe_customer_livemode on eng_franchisees, and the 17 of the new " +
+      "eng_franchise_invoices; tables 130 to 131. Behaviour 1722 to 1747 facts.",
+    because:
+      "WRITTEN 2026-11-30 ON feat/franchise-billing, FOR ROBERT'S ADD-ON OF 2026-11-29, ITEMS 2 AND 3: the franchisee's " +
+      "billing email and its Stripe customer on the franchisor's own account (Craftline Brands Franchising LLC, " +
+      "src/config/franchise-billing.ts, on his \"yes to all recs\" of 7270610305), written once; and one invoice row " +
+      "per franchisee per month carrying the statement's cents, whose month, amounts and Stripe invoice are written " +
+      "once and whose standing in Stripe alone moves, never deleted. Additive. Pending on production by his ruling; " +
+      "development on request.",
   },
 ];
 

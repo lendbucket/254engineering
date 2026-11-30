@@ -72,6 +72,8 @@ const AFTER_0123 = [
   "0139_eng_now_is_the_database_clock.sql",
   /* The FDD wait (Robert's add-on of 2026-11-29, item 1): four eng_franchisees columns and a trigger; it names no eng_prospects, read by grep (0 matches). */
   "0140_a_franchisee_waits_fourteen_full_days_after_the_fdd.sql",
+  /* Franchise invoices (Robert's add-on of 2026-11-29, item 2): three eng_franchisees columns and eng_franchise_invoices; it names no eng_prospects, read by grep (0 matches). */
+  "0141_a_franchisee_is_invoiced_what_its_statement_says.sql",
 ];
 const following = at >= 0 ? files.slice(at + 1) : [];
 check(
