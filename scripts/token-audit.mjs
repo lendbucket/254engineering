@@ -589,6 +589,8 @@ const PORTED = [
   "src/app/portal/(app)/franchisees/FranchiseesClient.tsx",
   /* A franchisee's onboarding controls (Robert's X4, 2026-11-10), read here and held to the staff V10 rules below. */
   "src/app/portal/(app)/franchisees/OnboardingClient.tsx",
+  /* A franchisee's billing controls (0141, Robert's add-on of 2026-11-29, item 2), read here and held to the staff V10 rules below. */
+  "src/app/portal/(app)/franchisees/BillingClient.tsx",
   /* A franchisee owner's own franchise (Robert's X2, 2026-11-10), read here and held to the staff V10 rules below. */
   "src/app/portal/(app)/franchise/page.tsx",
   "src/components/portal/FieldAppWorker.tsx",
@@ -851,6 +853,8 @@ const STAFF_V10 = [
   "src/app/portal/(app)/franchisees/FranchiseesClient.tsx",
   /* A franchisee's onboarding controls, Robert's X4 of 2026-11-10, held to the staff rules from their first commit (section 2d). */
   "src/app/portal/(app)/franchisees/OnboardingClient.tsx",
+  /* A franchisee's billing controls, 0141 (Robert's add-on of 2026-11-29, item 2), held to the staff rules from their first commit (section 2d). */
+  "src/app/portal/(app)/franchisees/BillingClient.tsx",
   /* A franchisee owner's own franchise, Robert's X2 of 2026-11-10, held to the staff rules from its first commit (section 2d). */
   "src/app/portal/(app)/franchise/page.tsx",
   /* The two staff levels' screens, 2026-10-20, held to the staff rules from their first commit. */

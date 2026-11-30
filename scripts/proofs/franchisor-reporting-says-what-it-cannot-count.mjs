@@ -45,7 +45,7 @@ check("A: the warning window is 45 days", rules.CERTIFICATE_WARNING_DAYS === 45)
  * a-franchisee-is-invoiced-what-its-statement-says.mjs; here, that the old
  * sentence is gone rather than left beside the new figure.
  */
-check("A: the not-recorded collection line is gone, since 0141", !("COLLECTION_LINE" in rules));
+check("A: the not-recorded collection line is gone, since 0141", rules.COLLECTION_LINE === undefined && !/Not recorded: no payment/.test(readSource("src/lib/franchisor-report-rules.ts")));
 check("A: Item 19 is said to be silent in year one, by FR4", /Silent in year one/.test(rules.ITEM_19_LINE) && /FR4/.test(rules.ITEM_19_LINE));
 
 /* ------------------------------------------------------------------- B, the code */
