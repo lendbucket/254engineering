@@ -15,7 +15,7 @@ import {
 import { recordAgreement, recordFddReceipt } from "@/lib/franchisee-onboarding";
 import { statementFor } from "@/lib/franchise-statement";
 import { billingFor, createStripeCustomer, issueMonthlyInvoice, readInvoiceStanding, recordBillingEmail } from "@/lib/franchise-invoices";
-import { STANDING_LABEL } from "@/lib/franchise-invoice-rules";
+import { STANDING_LABEL, invoiceList, invoiceMonthLabel, invoiceQueryNarrows, invoiceQueryOf } from "@/lib/franchise-invoice-rules";
 import { CAPACITY_FEE_LINE } from "@/lib/franchise-statement-rules";
 import { FRANCHISE_FEES_RULED_ON, FRANCHISE_FEE_READINGS_ON } from "@/config/franchise-fees";
 import { mayExport } from "@/lib/list-exports";
@@ -95,18 +95,22 @@ export async function GET(request: NextRequest) {
     const read = await billingFor(actor, invoicesId);
     if (!read.ok) return bad(`${read.error} No file was made.`, 500);
     const b = read.billing;
-    const refusedInvoices = await auditExportOrRefuse(actor, "export.franchise_invoices", `Exported ${b.invoices.length} franchise invoices as CSV`, invoicesId);
+    /* The list the page showed: the same search, filters and order (section 2d, Robert's answer 8 of 2026-11-30), every page of it. */
+    const iq = invoiceQueryOf(Object.fromEntries(params.entries()));
+    const listed = invoiceList(b.invoices, iq, invoiceMonthLabel);
+    const refusedInvoices = await auditExportOrRefuse(actor, "export.franchise_invoices", `Exported ${listed.length} of ${b.invoices.length} franchise invoices as CSV`, invoicesId);
     if (refusedInvoices) return bad(refusedInvoices, 503);
     const money = (v: number | null) => (v === null ? "" : (v / 100).toFixed(2));
     const invoicesBody = csv({
       preamble: [
-        ["Franchise invoices", `${b.invoices.length} on record`],
+        ["Franchise invoices", `${listed.length} of ${b.invoices.length} on record`],
+        ["Narrowed by", invoiceQueryNarrows(iq) ? [iq.q ? `search "${iq.q}"` : "", iq.standing !== "all" ? `standing ${STANDING_LABEL[iq.standing]}` : "", iq.mode !== "all" ? `mode ${iq.mode}` : ""].filter(Boolean).join(", ") : "Nothing: every invoice on record"],
         ["Billing email", b.billingEmail ?? "Not recorded"],
         ["Stripe customer", b.stripeCustomerRef ?? "Not made"],
         ["Engineering capacity fee", CAPACITY_FEE_LINE],
       ],
       headers: ["Month", "Invoice", "Mode", "Royalty", "Brand fund", "Technology fee", "Total", "Paid", "Standing", "Read from Stripe"],
-      rows: b.invoices.map((i) => [
+      rows: listed.map((i) => [
         i.month,
         i.number ?? i.stripeInvoiceRef,
         i.livemode ? "Live" : "Test",

@@ -23,7 +23,17 @@ import { moneyOr } from "@/lib/ops-money";
 import { franchisorReport } from "@/lib/franchisor-report";
 import { ITEM_19_LINE } from "@/lib/franchisor-report-rules";
 import { billingFor, type FranchiseInvoice } from "@/lib/franchise-invoices";
-import { STANDING_LABEL, collectionLine, type InvoiceStanding } from "@/lib/franchise-invoice-rules";
+import {
+  INVOICE_SORTS,
+  INVOICE_SORT_LABEL,
+  STANDING_LABEL,
+  collectionLine,
+  invoiceList,
+  invoiceMonthLabel,
+  invoiceQueryNarrows,
+  invoiceQueryOf,
+  type InvoiceStanding,
+} from "@/lib/franchise-invoice-rules";
 import { FRANCHISE_BILLING } from "@/config/franchise-billing";
 import { BillingEmailForm, InvoiceMonthForm, ReadStandingButton, StripeCustomerButton } from "./BillingClient";
 
@@ -77,7 +87,7 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
   const actor = await currentActor();
   if (!can(actor, "franchise.manage")) notFound();
   const params = await searchParams;
-  if (params.id) return <FranchiseeView id={params.id} />;
+  if (params.id) return <FranchiseeView id={params.id} params={params} />;
 
   const status = (FRANCHISEE_STATUSES as readonly string[]).includes(String(params.status)) ? (params.status as FranchiseeStatus) : "all";
   const sort = params.sort === "newest" || params.sort === "oldest" ? params.sort : "name";
@@ -234,7 +244,10 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
   );
 }
 
-async function FranchiseeView({ id }: { id: string }) {
+/* A franchisee's invoices page at two years a page: one invoice a month. */
+const INVOICE_PAGE_SIZE = 24;
+
+async function FranchiseeView({ id, params }: { id: string; params: Record<string, string | undefined> }) {
   const actor = await currentActor();
   const read = await franchiseeDetail(actor, id);
   if (!read.ok) {
@@ -261,6 +274,12 @@ async function FranchiseeView({ id }: { id: string }) {
   const invoiceableMonths = statement.ok
     ? statement.statement.rows.filter((r) => r.month < currentMonth && !invoicedMonths.has(r.month)).map((r) => ({ value: r.month, label: statementMonth(r.month) }))
     : [];
+  /* The invoices as a staff list (section 2d; Robert's answer 8 of 2026-11-30): searched, filtered, sorted and paged by the rules the CSV uses too. */
+  const invoiceQuery = invoiceQueryOf(params);
+  const listedInvoices = billing.ok ? invoiceList(billing.billing.invoices, invoiceQuery, invoiceMonthLabel) : [];
+  const invoicePage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
+  const invoicesShown = listedInvoices.slice((invoicePage - 1) * INVOICE_PAGE_SIZE, invoicePage * INVOICE_PAGE_SIZE);
+  const invoiceBase = { id: f.id, q: invoiceQuery.q || undefined, standing: invoiceQuery.standing, mode: invoiceQuery.mode, sort: invoiceQuery.sort, dir: invoiceQuery.dir };
   const invoiceColumns: Column<FranchiseInvoice>[] = [
     { key: "month", header: "Month", cell: (i) => statementMonth(i.month) },
     { key: "number", header: "Invoice", cell: (i) => (i.hostedUrl ? <a href={i.hostedUrl} className="font-semibold text-[var(--navy)] underline">{i.number ?? i.stripeInvoiceRef}</a> : (i.number ?? i.stripeInvoiceRef)) },
@@ -412,19 +431,64 @@ async function FranchiseeView({ id }: { id: string }) {
                   <p className="text-[14px] text-[var(--secondary)]">Every ended month on its statement is invoiced. The next month can be invoiced once it ends.</p>
                 )}
                 <div className="mt-4">
+                  {billing.billing.invoices.length ? (
+                    <ListControls
+                      action="/portal/franchisees"
+                      keep={{ id: f.id }}
+                      clearHref={`/portal/franchisees?id=${f.id}`}
+                      search={invoiceQuery.q}
+                      searchLabel="Search month, invoice number or Stripe reference"
+                      filters={[
+                        {
+                          name: "standing",
+                          label: "Standing",
+                          value: invoiceQuery.standing,
+                          options: [{ value: "all", label: "Every standing" }, ...(Object.keys(STANDING_LABEL) as InvoiceStanding[]).map((s) => ({ value: s, label: STANDING_LABEL[s] }))],
+                        },
+                        {
+                          name: "mode",
+                          label: "Mode",
+                          value: invoiceQuery.mode,
+                          options: [
+                            { value: "all", label: "Test and live" },
+                            { value: "test", label: "Test" },
+                            { value: "live", label: "Live" },
+                          ],
+                        },
+                      ]}
+                      sorts={INVOICE_SORTS.map((s) => ({ value: s, label: INVOICE_SORT_LABEL[s] }))}
+                      sort={invoiceQuery.sort}
+                      direction={invoiceQuery.dir}
+                      csvHref={
+                        mayExport(actor, "franchise.manage")
+                          ? listHref("/api/portal/franchisees", { invoices: f.id, q: invoiceQuery.q || undefined, standing: invoiceQuery.standing, mode: invoiceQuery.mode, sort: invoiceQuery.sort, dir: invoiceQuery.dir }, { format: "csv" })
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  {billing.billing.invoices.length ? (
+                    <p className="mb-3 text-[14px] text-[var(--secondary)]">
+                      {listedInvoices.length} of {billing.billing.invoices.length} {billing.billing.invoices.length === 1 ? "invoice" : "invoices"}
+                      {invoiceQueryNarrows(invoiceQuery) ? ", narrowed by the search and filters above" : ""}.
+                    </p>
+                  ) : null}
                   <DataTable
                     caption="Invoices by month"
                     columns={invoiceColumns}
-                    rows={billing.billing.invoices}
-                    total={billing.billing.invoices.length}
-                    empty={<EmptyState title="No invoice has been made yet" body="Once its billing email and Stripe customer are recorded, invoice an ended month from its statement above." />}
+                    rows={invoicesShown}
+                    total={listedInvoices.length}
+                    empty={
+                      billing.billing.invoices.length ? (
+                        <EmptyState title="No invoice matches" body="Change the search or the filters, or choose Clear to show every invoice." />
+                      ) : (
+                        <EmptyState title="No invoice has been made yet" body="Once its billing email and Stripe customer are recorded, invoice an ended month from its statement above." />
+                      )
+                    }
                   />
+                  {listedInvoices.length > INVOICE_PAGE_SIZE ? (
+                    <Pager page={invoicePage} pageSize={INVOICE_PAGE_SIZE} total={listedInvoices.length} hrefFor={(p) => listHref("/portal/franchisees", invoiceBase, { page: String(p) })} />
+                  ) : null}
                 </div>
-                {mayExport(actor, "franchise.manage") && billing.billing.invoices.length ? (
-                  <p className="mt-3">
-                    <a href={`/api/portal/franchisees?format=csv&invoices=${f.id}`} className="text-[14px] font-semibold text-[var(--navy)] underline">Download the invoices as CSV</a>
-                  </p>
-                ) : null}
               </>
             )}
           </Panel>

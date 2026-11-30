@@ -32,6 +32,10 @@
  *      add up refused; the month, the amounts and the invoice written once;
  *      only the standing moves; never deleted; a failed invoice is open; a
  *      Stripe customer needs its billing email and is written once.
+ *   G  the invoices table as a staff list (Robert's answer 8, 2026-11-30):
+ *      search, the standing and mode filters, four sorts each way, defaults
+ *      for anything outside the vocabulary, and the page and the CSV both
+ *      reading the one list function.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -76,6 +80,55 @@ const nothing = rules.invoiceLinesFor({ month: "2026-10", orders: 0, revenueCent
 check("A: a month owing nothing is refused, not invoiced at $0.00", !nothing.ok && /Nothing is owed for 2026-10/.test(nothing.why));
 const drifted = rules.invoiceLinesFor({ ...oct, totalCents: oct.totalCents + 1 });
 check("A: lines that disagree with the statement's total are refused", !drifted.ok && /disagree/.test(drifted.why));
+
+/* ------------------------------------------------------------- G, the invoices table as a staff list */
+/*
+ * Robert's answer 8 of 2026-11-30 (7279814076): the invoices table sorts,
+ * filters, searches and pages before the branch merges (section 2d). Five
+ * invoices, each column distinct, so removing any one clause moves a result.
+ * The month label is a literal map, so the search on "October 2026" is tested
+ * against what the page prints, not against the rules' own formatter.
+ */
+const inv = (month, number, livemode, totalCents, amountPaidCents, standing) => ({ month, number, stripeInvoiceRef: `in_Test${month.replace("-", "")}`, livemode, totalCents, amountPaidCents, standing });
+const SET = [
+  inv("2026-07", "A1B2-0001", false, 90_000, 90_000, "paid"),
+  inv("2026-08", "A1B2-0002", false, 40_900, 0, "open"),
+  inv("2026-09", null, false, 51_111, 0, "failed"),
+  inv("2026-10", "A1B2-0004", true, 45_000, 45_000, "paid"),
+  inv("2026-11", "A1B2-0005", false, 40_900, 20_000, "open"),
+];
+const LABEL = { "2026-07": "July 2026", "2026-08": "August 2026", "2026-09": "September 2026", "2026-10": "October 2026", "2026-11": "November 2026" };
+const label = (m) => LABEL[m];
+const months = (q) => rules.invoiceList(SET, rules.invoiceQueryOf(q), label).map((i) => i.month).join(",");
+check("G: the default is every invoice, newest month first", months({}) === "2026-11,2026-10,2026-09,2026-08,2026-07", months({}));
+check("G: month ascending when asked", months({ dir: "asc" }) === "2026-07,2026-08,2026-09,2026-10,2026-11", months({ dir: "asc" }));
+check("G: the search finds an invoice number", months({ q: "a1b2-0002" }) === "2026-08", months({ q: "a1b2-0002" }));
+check("G: the search finds a month as the page prints it", months({ q: "october 2026" }) === "2026-10", months({ q: "october 2026" }));
+check("G: the search finds the Stripe reference of an invoice with no number", months({ q: "in_Test202609" }) === "2026-09", months({ q: "in_Test202609" }));
+check("G: the standing filter keeps only that standing", months({ standing: "open" }) === "2026-11,2026-08", months({ standing: "open" }));
+check("G: the mode filter keeps only live", months({ mode: "live" }) === "2026-10", months({ mode: "live" }));
+check("G: and only test", months({ mode: "test" }) === "2026-11,2026-09,2026-08,2026-07", months({ mode: "test" }));
+check("G: sort by total ascending, a tie newest month first", months({ sort: "total" }) === "2026-11,2026-08,2026-10,2026-09,2026-07", months({ sort: "total" }));
+check("G: sort by paid descending", months({ sort: "paid", dir: "desc" }) === "2026-07,2026-10,2026-11,2026-09,2026-08", months({ sort: "paid", dir: "desc" }));
+check("G: sort by standing reads the label, Failed before Open before Paid", months({ sort: "standing" }) === "2026-09,2026-11,2026-08,2026-10,2026-07", months({ sort: "standing" }));
+check("G: filters and search together", months({ standing: "paid", q: "a1b2" }) === "2026-10,2026-07", months({ standing: "paid", q: "a1b2" }));
+const odd = rules.invoiceQueryOf({ standing: "lost", mode: "both", sort: "margin", dir: "sideways" });
+check("G: a value outside each vocabulary falls back to the default", odd.standing === "all" && odd.mode === "all" && odd.sort === "month" && odd.dir === "desc", JSON.stringify(odd));
+check("G: a narrowing query says so, and the default does not", rules.invoiceQueryNarrows(rules.invoiceQueryOf({ mode: "test" })) && !rules.invoiceQueryNarrows(rules.invoiceQueryOf({ sort: "total" })));
+check("G: the page's month label is October 2026 for 2026-10", rules.invoiceMonthLabel("2026-10") === "October 2026", rules.invoiceMonthLabel("2026-10"));
+
+const pageSrc = readSource("src/app/portal/(app)/franchisees/page.tsx");
+check("G: the page lists the invoices through invoiceList with the page's month label", /invoiceList\(billing\.billing\.invoices, invoiceQuery, invoiceMonthLabel\)/.test(pageSrc));
+check(
+  "G: its controls keep the franchisee open, and Clear does too",
+  /keep=\{\{ id: f\.id \}\}/.test(pageSrc) && /clearHref=\{`\/portal\/franchisees\?id=\$\{f\.id\}`\}/.test(pageSrc),
+);
+check("G: it pages the list", /rows=\{invoicesShown\}/.test(pageSrc) && /<Pager page=\{invoicePage\}/.test(pageSrc));
+const routeSrc = readSource("src/app/api/portal/franchisees/route.ts");
+check(
+  "G: the CSV is the same list: invoiceList on the request's query, its rows from that list",
+  /invoiceList\(b\.invoices, iq, invoiceMonthLabel\)/.test(routeSrc) && /rows: listed\.map\(/.test(routeSrc) && !/rows: b\.invoices\.map\(/.test(routeSrc),
+);
 
 /* ------------------------------------------------------------- B, plain sentences */
 const facts = {

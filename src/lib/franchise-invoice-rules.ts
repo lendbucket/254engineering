@@ -1,6 +1,7 @@
 import { FRANCHISE_BILLING, FRANCHISE_BILLING_KIND } from "@/config/franchise-billing";
 import { feeSentence } from "@/config/franchise-fees";
 import { CAPACITY_FEE_LINE, type StatementRow } from "./franchise-statement-rules";
+import { formatInFirmZone } from "./firm-calendar";
 
 /**
  * THE MONTHLY FRANCHISE INVOICE, THE PURE HALF. Robert's add-on of
@@ -251,4 +252,71 @@ export function collectionLine(c: Collection, monthLabel: string): string {
   if (c.invoiced === 0) return `No invoice has been issued for ${monthLabel}, so nothing has been collected for it.`;
   const parts = [`${c.paid} paid`, `${c.open} open`, `${c.failed} failed`].join(", ");
   return `${dollars(c.collectedCents)} collected of ${dollars(c.invoicedCents)} invoiced for ${monthLabel}, across ${c.invoiced} ${c.invoiced === 1 ? "invoice" : "invoices"}: ${parts}.`;
+}
+
+/*
+ * THE INVOICES TABLE AS A STAFF LIST. Robert, 2026-11-30, answer 8 to
+ * 7275847616: section 2d asks every staff list to sort, filter, search and
+ * page, and this one is built to it before the branch merges rather than
+ * reported as an exception. The rules are pure so the proof can hand them a
+ * set and read what comes back; the page and the CSV both call them, so the
+ * file a person downloads is the list they were looking at.
+ */
+export const INVOICE_SORTS = ["month", "total", "paid", "standing"] as const;
+export type InvoiceSort = (typeof INVOICE_SORTS)[number];
+export const INVOICE_SORT_LABEL: Record<InvoiceSort, string> = { month: "Month", total: "Total", paid: "Paid", standing: "Standing" };
+export const INVOICE_MODES = ["all", "test", "live"] as const;
+export type InvoiceMode = (typeof INVOICE_MODES)[number];
+export type InvoiceQuery = { q: string; standing: InvoiceStanding | "all"; mode: InvoiceMode; sort: InvoiceSort; dir: "asc" | "desc" };
+export type ListedInvoice = {
+  month: string;
+  number: string | null;
+  stripeInvoiceRef: string;
+  livemode: boolean;
+  totalCents: number;
+  amountPaidCents: number;
+  standing: InvoiceStanding;
+};
+
+const STANDINGS = Object.keys(STANDING_LABEL) as InvoiceStanding[];
+
+/** "October 2026" for 2026-10, as the page prints a month; the search matches it, on the page and in the CSV alike. */
+export const invoiceMonthLabel = (month: string) => formatInFirmZone(`${month}-15T12:00:00Z`, { month: "long", year: "numeric" }) ?? month;
+
+/** Read the list's query from the address, each value checked against its vocabulary; anything else is the default. */
+export function invoiceQueryOf(params: Record<string, string | null | undefined>): InvoiceQuery {
+  const standing = STANDINGS.includes(params.standing as InvoiceStanding) ? (params.standing as InvoiceStanding) : "all";
+  const mode = (INVOICE_MODES as readonly string[]).includes(String(params.mode)) ? (params.mode as InvoiceMode) : "all";
+  const sort = (INVOICE_SORTS as readonly string[]).includes(String(params.sort)) ? (params.sort as InvoiceSort) : "month";
+  const dir = params.dir === "asc" ? "asc" : params.dir === "desc" ? "desc" : sort === "month" ? "desc" : "asc";
+  return { q: (params.q ?? "").trim().slice(0, 100), standing, mode, sort, dir };
+}
+
+/** True when the query narrows the set at all, so a CSV of it can say so. */
+export const invoiceQueryNarrows = (q: InvoiceQuery) => q.q !== "" || q.standing !== "all" || q.mode !== "all";
+
+/**
+ * Filter, search and sort a franchisee's invoices. The search matches the
+ * month as stored (2026-10) and as read ("October 2026", from the caller's
+ * monthLabel), the invoice number and the Stripe invoice reference, ignoring
+ * case. Ties fall back to the month, newest first, so the order is total.
+ */
+export function invoiceList<T extends ListedInvoice>(invoices: readonly T[], query: InvoiceQuery, monthLabel: (month: string) => string): T[] {
+  const q = query.q.toLowerCase();
+  const kept = invoices.filter(
+    (i) =>
+      (query.standing === "all" || i.standing === query.standing) &&
+      (query.mode === "all" || (query.mode === "live") === i.livemode) &&
+      (!q || [i.month, monthLabel(i.month), i.number ?? "", i.stripeInvoiceRef].some((s) => s.toLowerCase().includes(q))),
+  );
+  const key = (i: T): number | string =>
+    query.sort === "total" ? i.totalCents : query.sort === "paid" ? i.amountPaidCents : query.sort === "standing" ? STANDING_LABEL[i.standing] : i.month;
+  const sign = query.dir === "asc" ? 1 : -1;
+  return [...kept].sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    if (ka < kb) return -sign;
+    if (ka > kb) return sign;
+    return a.month < b.month ? 1 : a.month > b.month ? -1 : 0;
+  });
 }
