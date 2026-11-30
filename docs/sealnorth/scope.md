@@ -471,6 +471,14 @@ the one that cannot be shared between windows.
 
 Numbered, each with a recommendation, so the answer can be "1 yes, 2 yes".
 
+**ANSWERED. Robert, in window 2, about 20:30 Central, 2026-11-29: "1 to 16 yes, as recommended."**
+Every question below is ruled as its recommendation reads. Two of those answers set figures that are
+still his: the SealNorth fee in question 4, and the period in question 15, where seven years is the
+figure still to be ruled. Question 2 is now his ruling that a SealNorth firm's opening conditions
+are rows written by a verification act, and it widens ruling 11's exception in `CLAUDE.md` section
+1. The text of `CLAUDE.md` is updated in phase 2, when the rows exist, not before. Question 16 holds
+phase 1 until window 1's franchise migrations are on main.
+
 1. **Database.** One shared SealNorth Supabase project with a firm id and RLS policies, separate from
    the project shared with unrelated apps, with 254 moving onto it as firm one (the parked R7
    cutover, done once). *Recommended: yes.*
