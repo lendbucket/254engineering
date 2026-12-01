@@ -114,6 +114,7 @@ import { lcpElementOf, lcpElementAcross } from "./lib/lcp-element.mjs";
  */
 import { verdictFor, stabilityLimit } from "./lib/perf-verdict.mjs";
 import { allPages, measurableSurfaces } from "./lib/surfaces.mjs";
+import { guardedPublicPages } from "./lib/guard-session.mjs";
 import {
   createProbe,
   createPartnerProbe,
@@ -302,27 +303,46 @@ const PUBLIC_SUBJECTS = ROUTE_BUDGETS.map((r) => ({ ...r, session: "none", probe
  * and a checkout and are exactly the kind of page that grows quietly.
  */
 /*
- * THE ONE SCREEN THAT NEEDS A HALF SESSION. Robert's answer 6 of 2026-11-24,
- * given on issue #1 as 7242473646.
+ * A PUBLIC PAGE IS MEASURED UNDER THE SESSION ITS OWN GUARD ASKS FOR.
  *
- * /portal/mfa sits in the staff surface's public half, so the inventory hands
- * it no session. With none it redirects to /portal/login, and with a full one
- * to the home screen, so the gate reported it NOT MEASURED on every run (run
- * 7082713762). It renders only for a session waiting on its second factor, so
- * it is measured under exactly that: the "pending" role below, made by
- * createProbe's pending option and minted fresh just before it is measured.
+ * Robert's answer 6 of 2026-11-24 (7242473646) fixed the instance: /portal/mfa
+ * sits in the staff surface's public half, so the inventory hands it no
+ * session, and with none it redirects to /portal/login, so the gate reported
+ * it NOT MEASURED on every run (run 7082713762). That fix named the route, and
+ * /portal/mfa/enrol, with the same guard, stayed NOT MEASURED.
+ *
+ * Robert's answer 4 of 2026-11-30 (7279814076) closes the class: the session
+ * is derived from the guard in each public page's source by
+ * scripts/lib/guard-session.mjs, never from a list of routes. A page that
+ * needs a session waiting on its second factor is measured under the "pending"
+ * role, made by createProbe's pending option and minted fresh just before it is
+ * measured; one that needs a full session is measured under its surface's own.
  */
-const PENDING_SECOND_FACTOR_ROUTES = new Set(["/portal/mfa"]);
+const GUARDED_PUBLIC = guardedPublicPages(measurableSurfaces());
 
-const INVENTORY_SUBJECTS = allPages().map((page) => ({
-  path: page.path,
-  name: page.name,
-  session: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "staff" : page.session,
-  probe: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "createProbe" : page.probe,
-  role: PENDING_SECOND_FACTOR_ROUTES.has(page.path) ? "pending" : page.role,
-  surface: page.surface,
-  /* No kb: nothing outside the public site has a calibrated byte budget. */
-}));
+const INVENTORY_SUBJECTS = allPages().map((page) => {
+  const guarded = page.session === "none" ? GUARDED_PUBLIC.get(page.path) : undefined;
+  const surface = guarded ? measurableSurfaces().find((s) => s.key === page.surface) : null;
+  const asked =
+    guarded?.kind === "pending"
+      ? { session: "staff", probe: "createProbe", role: "pending" }
+      : guarded?.kind === "full"
+        ? { session: surface.session, probe: surface.probe, role: surface.defaultRole ?? null }
+        : { session: page.session, probe: page.probe, role: page.role };
+  return {
+    path: page.path,
+    name: page.name,
+    ...asked,
+    surface: page.surface,
+    /* No kb: nothing outside the public site has a calibrated byte budget. */
+  };
+});
+
+console.log(
+  `public pages whose guard asks for a session (${GUARDED_PUBLIC.size}): ${
+    [...GUARDED_PUBLIC].map(([path, g]) => `${path} as ${g.kind}`).join(", ") || "none"
+  }`,
+);
 
 const SUBJECTS =
   SCOPE === "all" ? [...PUBLIC_SUBJECTS, ...INVENTORY_SUBJECTS] : [...PUBLIC_SUBJECTS];
