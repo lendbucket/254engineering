@@ -8,6 +8,7 @@ import { modelSentence } from "@/content/model-copy";
 import { displayPhone, hoursLine, postalAddressLine } from "@/config/contact";
 import { windstormHub, windstormPages } from "@/content/windstorm-program";
 import { proximityHub, proximityPages } from "@/content/structural-engineer";
+import { SITE_SEARCH_MCP_URL } from "@/config/site-search";
 
 /**
  * /llms.txt
@@ -113,6 +114,11 @@ ${
         .map((r) => `- [${r.title}](${business.url}/careers/${r.slug}): ${r.teaser}`)
         .join("\n")
 }
+
+## Search for AI assistants
+
+- MCP server: ${SITE_SEARCH_MCP_URL}
+- It has one tool, search, which searches the published pages of this website and returns page excerpts and links. It does not write answers.
 
 ## Key pages
 

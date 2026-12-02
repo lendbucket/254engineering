@@ -151,6 +151,21 @@ export default function PrivacyPage() {
                 records ordinary server request logs. Each of those providers processes information
                 on this firm&apos;s behalf under their own terms.
               </p>
+              {/*
+                The site search paragraph, AWAITING ROBERT'S APPROVAL as written
+                (feat/site-search, 2026-11-29). The header search box loads its
+                code from Cloudflare on every public page and sends what is typed
+                in it to Cloudflare AI Search (src/config/site-search.ts), so this
+                page says so before the branch merges.
+              */}
+              <p>
+                <strong>Site search.</strong> The search box in the site header is provided by
+                Cloudflare AI Search. Its code loads from Cloudflare on public pages, so Cloudflare
+                receives the ordinary information a browser sends with any request, such as your IP
+                address. What you type in the box is sent to Cloudflare to search this website&apos;s
+                published pages, and the results are links to those pages. Cloudflare processes it on
+                this firm&apos;s behalf under its own terms.
+              </p>
               <p>
                 Within the firm, submissions are reachable by the people who need them to do the
                 work: whoever replies to enquiries, and whoever reviews applications.
