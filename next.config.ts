@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SITE_SEARCH_ORIGIN } from "./src/config/site-search";
 
 /*
  * THE SECURITY HEADERS. Robert's ruling Q14 of 2026-11-02, from the live site
@@ -15,6 +16,11 @@ import type { NextConfig } from "next";
  *   fonts     this origin (next/font self hosts, layout.tsx)
  *   frames    none, and nothing may frame the site: no page embeds another or
  *             is embedded, and checkout is a redirect to Stripe, not a frame
+ *   search    ONE host, the site search's Cloudflare AI Search endpoint, in
+ *             script-src for its pinned module and connect-src for its
+ *             /search call (Robert's add-on of 2026-11-29: "add only the one
+ *             search.ai.cloudflare.com host it needs"). Read from
+ *             src/config/site-search.ts, its one home; no wildcard
  * HSTS keeps Vercel's two years and adds includeSubDomains, as ruled; no
  * preload, which the ruling did not ask for. Geolocation and the camera stay
  * open to this origin, because the field capture screen reads the position
@@ -23,11 +29,11 @@ import type { NextConfig } from "next";
  */
 export const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com ${SITE_SEARCH_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com https://*.supabase.co",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.supabase.co",
+  `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.supabase.co ${SITE_SEARCH_ORIGIN}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "frame-src 'none'",
