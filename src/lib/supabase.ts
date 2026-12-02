@@ -2,6 +2,7 @@ import "server-only";
 import { guardError, mispointing } from "./db-guard";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { boundedFetch } from "./bounded-fetch";
+import { createPrivateKey, sign, type JsonWebKey as NodeJwk, type KeyObject } from "node:crypto";
 
 /**
  * The one Supabase client on this site, and it never reaches a browser.
@@ -108,6 +109,130 @@ export function supabaseCredentialCheck(): SupabaseClient | null {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { headers: { "x-application-name": "254engineering-auth" }, fetch: boundedFetch() },
   });
+}
+
+/**
+ * THE FIRM PATH. SealNorth phase 1, DRAFTED AND NOT WIRED IN.
+ * ------------------------------------------------------------
+ * Robert's overnight instruction of 2026-11-30: draft the firm path here, on
+ * window 2's branch, with nothing calling it. Nothing in src calls
+ * supabaseForFirm or assertFirmClient today, and the staged migrations that
+ * create the role it signs as (supabase/staged/sealnorth/02) are applied to no
+ * database, so a call made today would be refused by PostgREST.
+ *
+ * supabaseAdmin() above signs as service_role, which bypasses row level
+ * security, so the boundary between two firms would be every query
+ * remembering a filter. This client signs as eng_firm instead: no BYPASSRLS,
+ * and every firm table's policy compares firm_id with the firm in the
+ * request's claims (staged 06). A query that forgets its filter then reads
+ * its own firm and nothing else, because the database decides.
+ *
+ * HOW IT SIGNS. PostgREST takes the role from the JWT's `role` claim and puts
+ * the whole claim set in request.jwt.claims, which sn_request_firm() reads.
+ * So the server mints a short lived token, { role: "eng_firm", firm_id }, and
+ * sends it as the Authorization bearer. The apikey header stays the service
+ * role key, because the gateway needs a key it accepts. WHICH OF THE TWO
+ * DECIDES THE ROLE IS NOT VERIFIED HERE: if the gateway took its role from
+ * the apikey, this would be the service role in a firm's clothes, the worst
+ * failure available because it reads as working. assertFirmClient exists for
+ * exactly that, and wiring in calls it before the first firm query, once per
+ * process per firm.
+ *
+ * WHICH KEY SIGNS IT: AN IMPORTED STANDBY KEY, ES256. Robert's answer 2 of
+ * 2026-11-30 (issue #1, 7279814076), on the chat's read of both projects'
+ * JWT keys (7279828804): each signs with an ECC P-256 current key and lists
+ * the legacy HS256 secret only as a PREVIOUS key, still verifying and one
+ * click from revoked, and neither has a standby key. A token signed with the
+ * legacy secret would stop verifying the day somebody tidies that screen. So
+ * the firm token is signed with a P-256 private key the firm generates and
+ * imports into each project as its standby key, which the project then
+ * trusts. SUPABASE_FIRM_SIGNING_KEY holds that private key as a JWK, its
+ * `kid` the id the project gives the imported key, so the gateway can find
+ * the public half. A distinct key per project. Whether a standby key verifies
+ * before it is rotated in is a development read (STORAGE.md, half two); a
+ * token it refuses fails closed, because nothing then reaches any row.
+ */
+const FIRM_TOKEN_SECONDS = 300;
+const FIRM_TOKEN_RENEW_SECONDS = 60;
+const FIRM_ROLE = "eng_firm";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const firmClients = new Map<string, { client: SupabaseClient; renewAt: number }>();
+
+const base64url = (bytes: Buffer | string) => Buffer.from(bytes).toString("base64url");
+
+/**
+ * The signing key, from its JWK text. Refuses anything but a P-256 private
+ * key carrying a kid: a public key cannot sign, another curve is not ES256,
+ * and a token with no kid names no key the gateway could verify it against.
+ */
+function firmSigningKey(jwkText: string): { key: KeyObject; kid: string } {
+  if (!jwkText) throw new Error("a firm token needs the signing key");
+  let jwk: NodeJwk;
+  try {
+    jwk = JSON.parse(jwkText);
+  } catch {
+    throw new Error("the firm signing key is not a JWK");
+  }
+  if (jwk.kty !== "EC" || jwk.crv !== "P-256") throw new Error("the firm signing key is not an EC P-256 key");
+  if (!jwk.d) throw new Error("the firm signing key is a public key, which cannot sign");
+  if (!jwk.kid) throw new Error("the firm signing key carries no kid, so no project could find it");
+  return { key: createPrivateKey({ key: jwk, format: "jwk" }), kid: String(jwk.kid) };
+}
+
+/** The firm's short lived token, ES256. Exported for the proof that reads its claims. */
+export function firmToken(firmId: string, signingKey: string, nowSeconds: number = Math.floor(Date.now() / 1000)): string {
+  if (!UUID.test(firmId)) throw new Error("a firm token needs the firm's id, a uuid");
+  const { key, kid } = firmSigningKey(signingKey);
+  const header = base64url(JSON.stringify({ alg: "ES256", typ: "JWT", kid }));
+  const claims = base64url(JSON.stringify({ role: FIRM_ROLE, firm_id: firmId, iss: "sealnorth", iat: nowSeconds, exp: nowSeconds + FIRM_TOKEN_SECONDS }));
+  /* A JWS carries the raw r and s, not the DER a Node signature defaults to. */
+  const signature = base64url(sign("sha256", Buffer.from(`${header}.${claims}`), { key, dsaEncoding: "ieee-p1363" }));
+  return `${header}.${claims}.${signature}`;
+}
+
+/** True when a firm client can be built at all. */
+export function firmPathConfigured(): boolean {
+  return supabaseConfigured() && Boolean(process.env.SUPABASE_FIRM_SIGNING_KEY);
+}
+
+/**
+ * The firm's client, or null when the environment is not configured. A firm
+ * id that is not a uuid throws, because a firm path that falls back to
+ * anything is a firm path that eventually falls back to every firm.
+ */
+export function supabaseForFirm(firmId: string): SupabaseClient | null {
+  refuseIfMispointed();
+  if (!UUID.test(firmId)) throw new Error("supabaseForFirm needs the firm's id, a uuid");
+  if (!firmPathConfigured()) return null;
+  const now = Math.floor(Date.now() / 1000);
+  const held = firmClients.get(firmId);
+  if (held && now < held.renewAt) return held.client;
+
+  const token = firmToken(firmId, process.env.SUPABASE_FIRM_SIGNING_KEY!, now);
+  const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      headers: { "x-application-name": "254engineering-firm", Authorization: `Bearer ${token}` },
+      fetch: boundedFetch(),
+    },
+  });
+  firmClients.set(firmId, { client, renewAt: now + FIRM_TOKEN_SECONDS - FIRM_TOKEN_RENEW_SECONDS });
+  return client;
+}
+
+/**
+ * Asks the database who this client is, and refuses unless it is the firm
+ * role carrying this firm. sn_whoami() is in staged 02. A client that answers
+ * as service_role, as anything else, or with another firm, is refused.
+ */
+export async function assertFirmClient(client: SupabaseClient, firmId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await client.rpc("sn_whoami");
+  if (error) return { ok: false, error: `the firm client could not say who it is: ${error.message}` };
+  const row = (Array.isArray(data) ? data[0] : data) as { role?: string; firm_id?: string } | null;
+  if (row?.role !== FIRM_ROLE) return { ok: false, error: `the firm client runs as ${row?.role ?? "nobody"}, not ${FIRM_ROLE}` };
+  if (row?.firm_id !== firmId) return { ok: false, error: `the firm client carries firm ${row?.firm_id ?? "none"}, not ${firmId}` };
+  return { ok: true };
 }
 
 /**

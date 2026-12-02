@@ -819,6 +819,31 @@ export const CREDENTIALS: Credential[] = [
    * SUPABASE_SERVICE_ROLE_KEY above). The restore's are typed by hand for one
    * command and never stored.
    */
+  /*
+   * SealNorth phase 1, drafted 2026-11-30 on window 2's branch and NOT SET
+   * anywhere. supabaseForFirm in src/lib/supabase.ts signs the firm's short
+   * lived token with it; nothing calls that function yet. It is an EC P-256
+   * private key imported into each project as a standby signing key, not the
+   * legacy HS256 secret: the chat read both projects on 2026-11-30
+   * (issue #1, 7279828804), each lists that secret only as a previous key,
+   * and Robert's answer 2 (7279814076) put the firm token on the standby path.
+   */
+  {
+    name: "SUPABASE_FIRM_SIGNING_KEY",
+    kind: "secret",
+    livesIn: "NOT SET. Drafted for SealNorth phase 1 (supabaseForFirm, src/lib/supabase.ts), which nothing calls. When phase 1 is built it is a P-256 private key as a JWK, imported into the project as a standby signing key, in Vercel for production and .env.local for development, a distinct key per project.",
+    grants: "Minting a token the project verifies, as any role the authenticator may switch to: eng_firm with any firm's id, and service_role too. Holding it is close to holding the service role key.",
+    rotated: "Never. Not yet set.",
+    decides: "database",
+    environments: {
+      production: "absent",
+      preview: "absent",
+      development: "absent",
+      previewValueDistinct: null,
+      readOn:
+        "2026-11-30, NOT a console read: the name was coined that day on feat/sealnorth-phase1-prep for a function nothing calls, so no deployment reads it.",
+    },
+  },
   {
     name: "BACKUP_DATABASE_URL",
     kind: "secret",

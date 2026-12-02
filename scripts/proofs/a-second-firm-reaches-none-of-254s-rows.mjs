@@ -22,7 +22,8 @@
  * changes or names nothing but its own".
  *
  * THE ROUTES, each a check, each counted over every table it applies to:
- *   A. the application's client: is there a firm path at all, or only the bypass one
+ *   A. the application's client: is there a firm path at all, or only the bypass
+ *      one, and is every caller admin-callers.mjs marks for the firm path on it
  *   B. the role a firm's request runs as: can it bypass row level security
  *   C. the firm column: on every firm table, not null where the scope says so
  *   D. read: does the second firm see any row that is not its own
@@ -32,7 +33,8 @@
  *   I. moving a row between firms (the immutability trigger)
  *   J. naming 254's parent from its own child (the composite foreign keys)
  *   K. a unique key that leaves the firm out, which tells it 254's row exists
- *   L. a SECURITY DEFINER function it may execute, which runs past every policy
+ *   L. a SECURITY DEFINER function it may execute, which runs past every policy,
+ *      apart from the one Robert permitted by name (answer 4 of 2026-11-30)
  *   M. a view it may read, which runs as its owner
  *   N. the platform tables: it holds no privilege on any of them
  * Storage objects are outside a database replay, and the proof says so in a
@@ -42,7 +44,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const fx = await import("../lib/second-firm-fixture.mjs");
-const { classify, FIRM_ONE_ID, FIRM_TWO_ID, SEALNORTH_OWN, PLATFORM_UNIQUE, PINNED } = await import("../sealnorth/tenancy-classes.mjs");
+const { classify, FIRM_ONE_ID, FIRM_TWO_ID, SEALNORTH_OWN, PLATFORM_UNIQUE, PERMITTED_DEFINER, PINNED } = await import("../sealnorth/tenancy-classes.mjs");
 
 const STAGED = process.argv.includes("--staged");
 let wrong = 0;
@@ -160,6 +162,23 @@ async function settableColumn(table) {
   walk("src");
   check("A. the application has a firm path: src/lib/supabase.ts exports supabaseForFirm", firmClient,
     firmClient ? "present" : `absent, so every request for any firm runs through supabaseAdmin(), which ${callers.length} files under src call`);
+
+  /*
+   * An export nothing calls is a draft, and on 2026-11-30 the draft landed:
+   * the line above went green while every request still ran as the service
+   * role. So the second half asks what the build has to make true. Every file
+   * scripts/sealnorth/admin-callers.mjs marks for the firm path calls
+   * supabaseForFirm, and calls supabaseAdmin() only where it holds a
+   * function declared to take the platform path.
+   */
+  const { CALLERS } = await import("../sealnorth/admin-callers.mjs");
+  const firmFiles = Object.entries(CALLERS).filter(([, e]) => e.path === "firm");
+  const notMoved = firmFiles.filter(([p, e]) => {
+    const s = readFileSync(p, "utf8");
+    return !s.includes("supabaseForFirm(") || (s.includes("supabaseAdmin(") && !e.otherPath);
+  });
+  check("A. and every firm path caller declared in admin-callers.mjs is on it", firmFiles.length > 0 && notMoved.length === 0,
+    `${firmFiles.length - notMoved.length} of ${firmFiles.length} on the firm path${notMoved.length ? `; still on supabaseAdmin(): ${list(notMoved.map(([p]) => p.replace(/^src\//, "")), 200)}` : ""}`);
 }
 
 // ---------------------------------------------------------------- B. the role
@@ -373,11 +392,45 @@ check("B. a request for a firm runs as a role that cannot bypass row level secur
 
 // ---------------------------------------------------------------- L. definer functions
 {
+  /*
+   * Robert's answer 4 of 2026-11-30: sn_object_firm(text) is exempted by name
+   * from PERMITTED_DEFINER, counted and pinned at one, the way K exempts
+   * eng_profiles(id). The exemption is held to what it was granted for: the
+   * entry must match a function the replay holds, the function must return a
+   * uuid, and its body may name no table but sn_firms. Without that last
+   * clause a body rewritten to read any table would pass under the old name.
+   */
   const r = await db.query(`
-    select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    select p.oid::regprocedure::text as sig, p.prorettype::regtype::text as returns, p.prosrc as body
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prosecdef and has_function_privilege($1, p.oid, 'execute') order by 1`, [subject]);
-  check("L. the role a firm's request runs as may execute no SECURITY DEFINER function", r.rows.length === 0,
-    r.rows.length ? `${subject} may execute ${r.rows.length}: ${list(r.rows.map((x) => x.sig), 300)}` : "none");
+  const exempted = r.rows.filter((x) => x.sig in PERMITTED_DEFINER);
+  const rest = r.rows.filter((x) => !(x.sig in PERMITTED_DEFINER));
+  check("L. the role a firm's request runs as may execute no SECURITY DEFINER function", rest.length === 0,
+    `${rest.length ? `${subject} may execute ${rest.length}: ${list(rest.map((x) => x.sig), 300)}` : "none"}; ${exempted.length} permitted by name: ${exempted.map((x) => x.sig).join(", ") || "none"}`);
+  const phase1 = (await db.query(`select to_regclass('public.sn_firms') is not null as has`)).rows[0].has;
+  const named = Object.keys(PERMITTED_DEFINER);
+  if (!phase1) {
+    cannotTell("L. and every permitted definer function exists, does only what it was permitted for, and is pinned",
+      `this replay holds no sn_firms, so staged 09 that creates the ${named.length} named is not applied; ${named.length} named, pinned ${PINNED.permittedDefiner}`);
+  } else {
+    const all = (await db.query(`
+      select p.oid::regprocedure::text as sig, p.prorettype::regtype::text as returns, p.prosrc as body
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef`)).rows;
+    const faults = [];
+    for (const name of named) {
+      const fn = all.find((x) => x.sig === name);
+      if (!fn) { faults.push(`${name} matches no definer function`); continue; }
+      if (fn.returns !== "uuid") faults.push(`${name} returns ${fn.returns}, not uuid`);
+      const tables = [...new Set([...fn.body.matchAll(/public\.([a-z_][a-z0-9_]*)\b(?!\s*\()/g)].map((m) => m[1]))];
+      const others = tables.filter((t) => t !== "sn_firms");
+      if (!tables.includes("sn_firms")) faults.push(`${name} names no sn_firms`);
+      if (others.length) faults.push(`${name} names ${others.join(", ")}`);
+    }
+    check("L. and every permitted definer function exists, does only what it was permitted for, and is pinned",
+      faults.length === 0 && named.length === PINNED.permittedDefiner,
+      `${named.length} named, pinned ${PINNED.permittedDefiner}${faults.length ? `; ${faults.join("; ")}` : ""}`);
+  }
 }
 
 // ---------------------------------------------------------------- M. views
@@ -400,7 +453,7 @@ check("B. a request for a firm runs as a role that cannot bypass row level secur
     held.length ? `${subject} holds privileges on ${held.length} of ${cls.platform.length}: ${list(held)}` : `${cls.platform.length} of ${cls.platform.length} closed`);
 }
 
-cannotTell("storage objects (seal images, uploads, letters) are firm scoped", "storage is outside a database replay; phase 1's storage paths need their own proof against development");
+cannotTell("storage objects (seal images, uploads, letters) are firm scoped", "the policy's logic is proved against the replay's storage stub by a-firm-reads-only-its-own-storage-objects.mjs; the Storage API itself is the development half in supabase/staged/sealnorth/STORAGE.md");
 
 await db.close();
 console.log("");

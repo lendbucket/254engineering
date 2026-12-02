@@ -49,6 +49,29 @@ comment on function public.sn_request_firm() is
 revoke execute on function public.sn_request_firm() from public, anon, authenticated;
 grant execute on function public.sn_request_firm() to eng_firm, service_role;
 
+/*
+ * sn_whoami(). Who the database thinks the caller is: the role the request
+ * runs as and the firm it carries. assertFirmClient in src/lib/supabase.ts
+ * calls it before a firm client's first query and refuses anything but
+ * eng_firm with the expected firm, so a client the gateway quietly ran as the
+ * service role is caught before it reads a row. It returns two facts about the
+ * caller and reads no table.
+ */
+create or replace function public.sn_whoami()
+returns table (role text, firm_id uuid)
+language sql
+stable
+set search_path = ''
+as $$
+  select current_user::text, public.sn_request_firm()
+$$;
+
+comment on function public.sn_whoami() is
+  'SealNorth: the role the current request runs as and the firm it carries. Reads no table.';
+
+revoke execute on function public.sn_whoami() from public, anon, authenticated;
+grant execute on function public.sn_whoami() to eng_firm, service_role;
+
 /* The firm role reads its own firm's row and nothing else in sn_firms. */
 grant select on public.sn_firms to eng_firm;
 create policy sn_firms_own_row on public.sn_firms for select to eng_firm

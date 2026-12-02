@@ -15,12 +15,13 @@ replay.
 | # | File | What it does | Written | Destructive |
 | --- | --- | --- | --- | --- |
 | 01 | `01_sn_firms_and_254_as_firm_one.sql` | `sn_firms`, and 254 as firm one under the fixed id `00000000-0000-4000-8000-000000000254` | by hand | no |
-| 02 | `02_the_firm_role_and_the_request_firm.sql` | `eng_firm` (no BYPASSRLS), `sn_request_firm()` from `request.jwt.claims`, the firm's read of its own `sn_firms` row | by hand | no |
+| 02 | `02_the_firm_role_and_the_request_firm.sql` | `eng_firm` (no BYPASSRLS), `sn_request_firm()` from `request.jwt.claims`, `sn_whoami()` for the firm client's self check, the firm's read of its own `sn_firms` row | by hand | no |
 | 03 | `03_every_firm_table_carries_its_firm.sql` | `firm_id` on 108 firm tables (not null) and 7 nullable ones, backfilled to firm one by a constant default, with no UPDATE | generated | no |
 | 04 | `04_a_row_never_moves_between_firms.sql` | the immutability trigger on those 115 tables | generated | no |
 | 05 | `05_a_child_names_only_its_own_firms_parent.sql` | 249 composite foreign keys on (firm_id, the reference), backed by unique (firm_id, the referenced columns) | generated | no |
 | 06 | `06_the_firm_role_reads_and_writes_its_own_rows.sql` | one policy and the table grants per table, for `eng_firm` only | generated | no |
 | 07 | `07_each_firm_key_lands_beside_its_firmless_key.sql` | 97 unique indexes on (firm_id, the key), each beside the firmless key it replaces, so both conflict targets resolve | generated | no |
+| 09 | `09_a_firm_reads_only_its_own_objects.sql` | a firm reads and writes only storage objects under its own prefix, and an object with no firm prefix is 254's. Its one SECURITY DEFINER function, `sn_object_firm(text)`, is permitted by name in route L on Robert's answer 4 of 2026-11-30. It needs only 01 and 02, applies in the same sitting as 01 to 07, and lands before 08 when renumbered (`STORAGE.md`) | by hand | no |
 | | **the deploy** | the 20 upserts in `src` that name a redrafted key name `firm_id` too | | |
 | 08 | `08_the_firmless_keys_go.sql` | each of the 99 firmless keys dropped; 07's index becomes the constraint under the old name. The two keys other tables reference become `primary key (firm_id, ...)`, with each reference rebuilt under its original delete rule | generated | **yes**: Robert runs it in the SQL editor, per `docs/production-sitting-destructive.md`, after the deploy is live |
 
@@ -48,6 +49,8 @@ because one sign-in is one person in one firm. It is named in `PLATFORM_UNIQUE` 
 4. They are applied to development first and the proofs run against the chain with no flag. They
    reach production only in a sitting: 01 to 07 in one, then the deploy, then 08 by Robert's hand.
 
-The proof also needs the application side before it passes, which no migration provides: check A,
-a firm path in `src/lib/supabase.ts` (`supabaseForFirm`). Today 150 files under `src` call
-`supabaseAdmin()`.
+The proof also needs the application side before it passes, which no migration provides: check A.
+`supabaseForFirm` is drafted in `src/lib/supabase.ts` (2026-11-30) and nothing calls it.
+`scripts/sealnorth/admin-callers.mjs` marks each of the 150 files that call `supabaseAdmin()`:
+135 move to the firm path and 15 stay on the platform path. Check A's second line counts how
+many of the 135 have moved, and today that is 0.

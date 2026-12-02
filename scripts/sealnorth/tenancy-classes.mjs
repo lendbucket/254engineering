@@ -81,6 +81,18 @@ export const PLATFORM_UNIQUE = {
 };
 
 /**
+ * SECURITY DEFINER functions the firm role may execute, on Robert's word.
+ * Keyed by signature as `regprocedure` prints it. Route L exempts each by name
+ * and counts it, and it fails if an entry stops matching a function the replay
+ * holds, or if the function stops being what it was exempted for: it must
+ * return a uuid and its body may name no table but sn_firms. A by-name
+ * exemption that excused a rewritten body would excuse anything.
+ */
+export const PERMITTED_DEFINER = {
+  "sn_object_firm(text)": "Robert's answer 4 of 2026-11-30 (issue #1, 7279814076): an object with no firm prefix stays 254's where it is, and the firm role cannot read sn_firms beyond its own row, so the test of whether a folder is a firm's id runs as the owner. What it gives away is whether a guessed uuid is a firm's id (staged 09, STORAGE.md)",
+};
+
+/**
  * Pinned as literals, as CLAUDE.md section 6c pins a ruling: the expectation
  * is never imported from what it checks. A new table on main moves the first
  * figure and the firm figure together, and that costs an edit here.
@@ -92,6 +104,7 @@ export const PINNED = {
   firm: 112,
   deferred: 4,
   platformUnique: 1,
+  permittedDefiner: 1,
 };
 
 /**

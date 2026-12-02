@@ -44,14 +44,14 @@
  * (verifyApiKey, letterForLink). A webhook is different: each firm will hold
  * its own Stripe account and its own reply address, so which secret verified
  * the event, or which address the reply reached, names the firm before any
- * table is read. That is question 3 of the morning report of 2026-11-30.
+ * table is read. Robert's answer 3 of 2026-11-30 (issue #1, 7279814076).
  *
  * `via` names a function a firm file hands its client to, where the file
  * itself names no table; the check asserts the hand-off is in the file.
  *
  * `perFirmSweep` marks a firm path file that a cron route imports: the sweep is
- * run once per firm on that firm's client rather than once across every firm.
- * The check derives the cron imports from src/app/api/cron and fails both ways.
+ * run once per firm on that firm's client rather than once across every firm,
+ * on Robert's answer 1 of 2026-11-30 (issue #1, 7279814076). The check derives the cron imports from src/app/api/cron and fails both ways.
  */
 
 export const PATHS = ["firm", "platform"];
@@ -236,7 +236,7 @@ export const CALLERS = {
   "src/lib/ops-refund-requests.ts": firm("the firm's refund requests"),
   "src/lib/ops-reports.ts": firm("the firm's reports"),
   "src/lib/ops-roles.ts": firm(
-    "the firm's people and their roles; editing the vocabulary itself is the platform's",
+    "the firm's people and their roles; editing the vocabulary itself is SealNorth's alone (Robert's answer 5 of 2026-11-30)",
     { otherPath: ["setGrants", "createRole", "deleteRole"] },
   ),
   "src/lib/ops-roofer-applications.ts": firm("roofer applications to the firm"),
