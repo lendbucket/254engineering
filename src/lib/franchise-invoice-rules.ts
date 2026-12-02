@@ -2,6 +2,7 @@ import { FRANCHISE_BILLING, FRANCHISE_BILLING_KIND } from "@/config/franchise-bi
 import { feeSentence } from "@/config/franchise-fees";
 import { CAPACITY_FEE_LINE, type StatementRow } from "./franchise-statement-rules";
 import { formatInFirmZone } from "./firm-calendar";
+import { firmName } from "./launch";
 
 /**
  * THE MONTHLY FRANCHISE INVOICE, THE PURE HALF. Robert's add-on of
@@ -124,7 +125,7 @@ export function billingEmailOf(input: string): string | null {
 export function franchiseKeyRefusal(key: string | undefined, firmKey: string | undefined, liveApproval: unknown = FRANCHISE_BILLING.liveApproval): string | null {
   if (!key) return `${FRANCHISE_BILLING.secretKeyVariable} is not set, so no franchise invoice can be made. Nothing was sent to Stripe.`;
   if (firmKey && key === firmKey) {
-    return `${FRANCHISE_BILLING.secretKeyVariable} is the same key as STRIPE_SECRET_KEY, which is 254 Engineering LLC's account. Franchise invoices come from ${FRANCHISE_BILLING.accountHolder}'s own account. Nothing was sent to Stripe.`;
+    return `${FRANCHISE_BILLING.secretKeyVariable} is the same key as STRIPE_SECRET_KEY, which is ${firmName()}'s account. Franchise invoices come from ${FRANCHISE_BILLING.accountHolder}'s own account. Nothing was sent to Stripe.`;
   }
   const test = key.startsWith("sk_test_") || key.startsWith("rk_test_");
   if (test) return null;

@@ -35,6 +35,7 @@ import {
   type InvoiceStanding,
 } from "@/lib/franchise-invoice-rules";
 import { FRANCHISE_BILLING } from "@/config/franchise-billing";
+import { firmName } from "@/lib/launch";
 import { BillingEmailForm, InvoiceMonthForm, ReadStandingButton, StripeCustomerButton } from "./BillingClient";
 
 const STANDING_TONE: Record<InvoiceStanding, "good" | "warn" | "neutral"> = {
@@ -401,7 +402,7 @@ async function FranchiseeView({ id, params }: { id: string; params: Record<strin
           </Panel>
           <Panel
             title="Invoices"
-            description={`One invoice a month from its statement, on ${FRANCHISE_BILLING.accountHolder}'s own Stripe account, never 254 Engineering LLC's: royalty, brand fund and the technology fee when due, each to the cent of the statement. Test mode only; no live invoice goes to anyone without Robert's word, and Stripe is never asked to send one.`}
+            description={`One invoice a month from its statement, on ${FRANCHISE_BILLING.accountHolder}'s own Stripe account, never ${firmName()}'s: royalty, brand fund and the technology fee when due, each to the cent of the statement. Test mode only; no live invoice goes to anyone without Robert's word, and Stripe is never asked to send one.`}
           >
             {!billing.ok ? (
               <p role="alert" className="text-[14px] font-semibold text-[var(--ink)]">{billing.error}</p>
