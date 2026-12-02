@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { partnerLink, primaryNav } from "./nav";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { SiteSearch } from "./SiteSearch";
 
 /**
  * The mobile navigation sheet.
@@ -107,6 +108,11 @@ export function MobileNav({
                 <span className="absolute top-1/2 left-0 h-px w-full -rotate-45 bg-current" />
               </span>
             </button>
+          </div>
+
+          {/* The site search below lg (Robert, 2026-11-30): the header carries it from lg up. SiteSearch says why. */}
+          <div className="px-5 pt-4">
+            <SiteSearch where="menu" />
           </div>
 
           <nav aria-label="Primary" className="px-5 py-4">

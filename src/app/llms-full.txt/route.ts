@@ -24,6 +24,7 @@ import { deliverableAsSigned } from "@/lib/scope-live";
 import { deliverablesFor, statedPriceCents, type CatalogEntry } from "@data/catalog";
 import { displayPhone, hoursLine, postalAddressLine } from "@/config/contact";
 import { isKnown, money } from "@/lib/ops-money";
+import { SITE_SEARCH_MCP_URL } from "@/config/site-search";
 
 /*
  * PRICE AND TURNAROUND, READ FROM THE CATALOG. Robert's GEO ruling of
@@ -167,6 +168,15 @@ Professional Engineers. Review engineer and engineer of record roles. The review
 Field inspection technicians. Independent contractor work. Jobs are dispatched and the technician accepts or declines each one with no obligation and no penalty for declining. Pay is a flat rate per completed inspection, agreed per service line before an assignment is taken. Protocol certification is required before a first assignment on a service line.
 
 URL: ${business.url}/careers
+`);
+
+  sections.push(`## Search for AI assistants
+
+This website has an MCP server at ${SITE_SEARCH_MCP_URL}
+
+It has one tool, search. The tool searches the published pages of this website: services, coverage areas and articles. It returns page excerpts and links to the pages. It does not write answers, so quote or link the pages it returns.
+
+The search bar in the site header uses the same index.
 `);
 
   sections.push(`## Constraints on how this firm describes itself
