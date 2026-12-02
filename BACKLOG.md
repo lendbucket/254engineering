@@ -4,6 +4,20 @@ Work that has been identified and deliberately not built yet. Nothing here is a
 commitment to a date. An item earns a place on this list by having a stated
 reason and, where one exists, the concrete incident that produced it.
 
+## SEALNORTH: THE PLATFORM LICENSED TO OTHER REGISTERED FIRMS, SCOPED, NOT BUILT
+
+Robert's ruling of 2026-11-29 (issue #1, 7265982865): build the white label for
+other TBPELS registered firms, scoping pass first, report only. The scope is
+`docs/sealnorth/scope.md`: all 130 tables derived from the migrations, every
+single-firm assumption in src with its file, sealing across firms, sign-up,
+billing, the staff role, shared database against one project per firm, and a
+phased plan. Not built. Robert answered all sixteen questions in its section 9
+"yes, as recommended" on 2026-11-29. Phase 1 runs alone and starts only after
+window 1's franchise migrations are on main. The SealNorth fee (question 4) and
+the exit period (question 15) are figures still his. The ruling itself is recorded in
+`docs/partner-program-decision.md` section 2a; the September rejection of
+unregistered parties presenting as the firm stands.
+
 ## THE FRANCHISE DOCUMENTS: GAPS FOR ROBERT AND HIS ATTORNEY
 
 Robert's overnight orders of 2026-11-10 into 2026-11-11, item 2. Internal
@@ -6790,6 +6804,16 @@ FAIL when nothing is answering on BASE_URL:
   asset-audit, bucket-roundtrip, coverage-audit, cta-audit, forms-audit,
   link-map, messaging-audit, placeholder-audit, preflight-audit,
   preflight-harness, registry-audit, seo-audit, shots, voice-audit
+
+**Re-read 2026-11-27 against main `99103d0`: ten of the fourteen now say COULD
+NOT TELL**, each through `scripts/lib/reachable.mjs` or its own verdict:
+asset-audit, coverage-audit, cta-audit, link-map, messaging-audit,
+placeholder-audit, registry-audit, seo-audit, voice-audit, and forms-audit, the
+last of them on `fix/forms-audit-could-not-tell`, which asks before its browser
+starts and before anything is submitted. **Four still do not:**
+bucket-roundtrip, preflight-audit, preflight-harness and shots. The two
+preflights exist to say whether a server is up, so whether they should is a
+question rather than a gap.
 
 The reason this is recorded rather than urgent: inside `npm run audit` it does
 not arise. The runner starts its own server, re-checks it between phases, and

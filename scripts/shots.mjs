@@ -12,6 +12,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { startNextServer } from "./lib/dev-server.mjs";
 import { PORTS } from "./lib/ports.mjs";
+import { navigationVerdict } from "./lib/reachable.mjs";
 
 const PORT = Number(process.env.SHOTS_PORT ?? PORTS.shots);
 const WIDTHS = [390, 1280];
@@ -51,6 +52,33 @@ async function main() {
     console.log(`Starting next dev on port ${PORT} ...`);
     server = await startNextServer({ port: PORT, command: "dev", timeoutMs: 180000 });
     base = server.base;
+  }
+
+  /*
+   * UNREACHABLE IS NOT FAILED, THE SAME WAY sister-intake-audit SAYS IT.
+   *
+   * Robert's answer 13 of 2026-11-28 (issue #1, 7242473646). Pointed with
+   * BASE_URL at a port nothing answers on, the first page.goto threw
+   * ERR_CONNECTION_REFUSED and the run died with a stack trace and exit 1,
+   * having photographed nothing. Asked once here, before the browser starts:
+   * any HTTP answer counts as reachable, because a 404 is still a page whose
+   * status is printed beside its shot. Only an error `navigationVerdict` names
+   * as no answer becomes COULD NOT TELL, with exit zero. Anything else is
+   * rethrown and stays loud. The server this script starts itself is asked
+   * too, which costs one request.
+   */
+  try {
+    await fetch(`${base}/`, { redirect: "manual" });
+  } catch (err) {
+    const verdict = navigationVerdict(err);
+    if (!verdict.unreachable) throw err;
+    console.log("");
+    console.log(`  COULD NOT TELL: the site at ${base} could not be reached: ${verdict.reason}${err?.cause?.code ? ` <- ${err.cause.code}` : ""}`);
+    console.log("");
+    console.log("  No screenshot was taken. That is not a pass and it is not a failure; start");
+    console.log("  the server, or run this without BASE_URL so it starts its own.");
+    if (server) await server.stop();
+    process.exit(0);
   }
 
   const browser = await chromium.launch();
