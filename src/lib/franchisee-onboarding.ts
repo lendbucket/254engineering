@@ -9,6 +9,8 @@ import { todayInFirmCalendar } from "./firm-calendar";
 import { standingFor } from "./academy-record";
 import {
   CERTIFICATE_KINDS,
+  agreementRefusal,
+  earliestAgreementDay,
   onboardingSteps,
   type CertificateKind,
   type OnboardingFacts,
@@ -54,6 +56,9 @@ export type FranchiseeCertificate = {
 };
 
 export type Onboarding = {
+  /** The day this franchisee received the FDD and the version it received (0140), or null for both when none is recorded. */
+  fddReceivedOn: string | null;
+  fddVersion: string | null;
   agreementSignedOn: string | null;
   certificates: FranchiseeCertificate[];
   steps: OnboardingStep[];
@@ -61,7 +66,7 @@ export type Onboarding = {
 
 /** Reads every fact the four steps are decided from. Used by the screen and by the status change alike. */
 export async function onboardingStepsFor(db: Db, franchiseeId: string): Promise<{ ok: true; onboarding: Onboarding } | { ok: false; error: string }> {
-  const f = await db.from("eng_franchisees").select("agreement_signed_on").eq("id", franchiseeId).maybeSingle();
+  const f = await db.from("eng_franchisees").select("agreement_signed_on, fdd_received_on, fdd_version").eq("id", franchiseeId).maybeSingle();
   if (f.error) return refuse(`The agreement could not be read: ${f.error.message}`);
   if (!f.data) return refuse("That franchisee is not on record.");
 
@@ -131,14 +136,17 @@ export async function onboardingStepsFor(db: Db, franchiseeId: string): Promise<
     withdrawnReason: c.withdrawn_reason,
   }));
   const agreementSignedOn = f.data.agreement_signed_on ? String(f.data.agreement_signed_on) : null;
+  const fddReceivedOn = f.data.fdd_received_on ? String(f.data.fdd_received_on) : null;
+  const fddVersion = f.data.fdd_version ? String(f.data.fdd_version) : null;
   const steps = onboardingSteps({
     today: todayInFirmCalendar(),
+    fddReceivedOn,
     agreementSignedOn,
     certificates: certificates.map((c) => ({ kind: c.kind, effectiveOn: c.effectiveOn, expiresOn: c.expiresOn, withdrawn: c.withdrawnAt !== null })),
     owners: ownerFacts,
     technicians: techs.map((t) => ({ name: nameOf(t), certifiedLines: lines.get(String(t.id))?.size ?? 0 })),
   });
-  return { ok: true, onboarding: { agreementSignedOn, certificates, steps } };
+  return { ok: true, onboarding: { fddReceivedOn, fddVersion, agreementSignedOn, certificates, steps } };
 }
 
 export async function onboardingFor(actor: Actor | null, franchiseeId: string): Promise<{ ok: true; onboarding: Onboarding } | { ok: false; error: string }> {
@@ -157,10 +165,17 @@ export async function recordAgreement(actor: Actor | null, input: { id: string; 
   if (day > todayInFirmCalendar()) return refuse("That day has not come yet. Record the agreement once it is signed.");
   const db = supabaseAdmin();
   if (!db) return refuse("The database is not configured, so nothing was recorded.");
-  const { data: row, error: readError } = await db.from("eng_franchisees").select("legal_name, agreement_signed_on").eq("id", input.id).maybeSingle();
+  const { data: row, error: readError } = await db
+    .from("eng_franchisees")
+    .select("legal_name, agreement_signed_on, fdd_received_on")
+    .eq("id", input.id)
+    .maybeSingle();
   if (readError) return refuse(`The franchisee could not be read: ${readError.message}`);
   if (!row) return refuse("That franchisee is not on record.");
   if (row.agreement_signed_on) return refuse(`The agreement is already recorded as signed ${String(row.agreement_signed_on)}.`);
+  /* The fourteen full days after the FDD, asked before anything is written; 0140's trigger asks the row the same. */
+  const waiting = agreementRefusal(row.fdd_received_on ? String(row.fdd_received_on) : null, day);
+  if (waiting) return refuse(waiting);
   const recorded = await writeAuditOrRefuse({
     actor: a,
     action: "franchisee.agreement_recorded",
@@ -180,6 +195,59 @@ export async function recordAgreement(actor: Actor | null, input: { id: string; 
   if (error) return refuse(`The agreement could not be recorded: ${error.message}`);
   if (!data?.length) return refuse("Somebody recorded the agreement a moment ago. Reload and look again.");
   return { ok: true, said: `Agreement recorded as signed ${day}.` };
+}
+
+/**
+ * Records the day this franchisee received the FDD, and the version it
+ * received (0140; Robert's add-on of 2026-11-29, item 1). Once, like the
+ * agreement: a wrong day is corrected by an administrator in a sitting. It is
+ * written before the agreement, because the agreement waits fourteen full days
+ * after it.
+ */
+export async function recordFddReceipt(actor: Actor | null, input: { id: string; receivedOn: string; version: string }): Promise<{ ok: true; said: string } | { ok: false; error: string }> {
+  const a = keeper(actor);
+  if (!a) return refuse(NOT_ALLOWED);
+  const day = input.receivedOn.trim();
+  const version = input.version.trim();
+  if (!isDay(day)) return refuse("Give the day the franchisee received the FDD, as a date.");
+  if (day > todayInFirmCalendar()) return refuse("That day has not come yet. Record the FDD once the franchisee has received it.");
+  if (!version) return refuse("Name the FDD version the franchisee received, as it is written on the document.");
+  if (version.length > 120) return refuse("Keep the FDD version to 120 characters, as it is written on the document.");
+  const db = supabaseAdmin();
+  if (!db) return refuse("The database is not configured, so nothing was recorded.");
+  const { data: row, error: readError } = await db
+    .from("eng_franchisees")
+    .select("legal_name, status, fdd_received_on, agreement_signed_on")
+    .eq("id", input.id)
+    .maybeSingle();
+  if (readError) return refuse(`The franchisee could not be read: ${readError.message}`);
+  if (!row) return refuse("That franchisee is not on record.");
+  if (row.status === "ended") return refuse("This franchisee has ended, so nothing more is recorded for it.");
+  if (row.fdd_received_on) return refuse(`The FDD receipt is already recorded as ${String(row.fdd_received_on)}.`);
+  /* An agreement recorded before 0140 has to sit after this receipt by the same fourteen days, or the row would say two things. */
+  if (row.agreement_signed_on) {
+    const conflict = agreementRefusal(day, String(row.agreement_signed_on));
+    if (conflict) return refuse(`The agreement is already recorded as signed ${String(row.agreement_signed_on)}. ${conflict}`);
+  }
+  const recorded = await writeAuditOrRefuse({
+    actor: a,
+    action: "franchisee.fdd_receipt_recorded",
+    entityType: "franchisee",
+    entityId: input.id,
+    summary: `${String(row.legal_name)}: FDD ${version} recorded as received ${day}.`,
+    diff: { fdd_received_on: day, fdd_version: version },
+  });
+  if (!recorded.ok) return recorded;
+  /* Only while none is recorded, so two people recording at once cannot both win. */
+  const { data, error } = await db
+    .from("eng_franchisees")
+    .update({ fdd_received_on: day, fdd_version: version, fdd_recorded_by: a.id, fdd_recorded_at: DB_NOW, updated_at: DB_NOW })
+    .eq("id", input.id)
+    .is("fdd_received_on", null)
+    .select("id");
+  if (error) return refuse(`The FDD receipt could not be recorded: ${error.message}`);
+  if (!data?.length) return refuse("Somebody recorded the FDD receipt a moment ago. Reload and look again.");
+  return { ok: true, said: `FDD ${version} recorded as received ${day}. The agreement can be signed from ${earliestAgreementDay(day)}.` };
 }
 
 export type CertificateInput = { franchiseeId: string; kind: string; carrier: string; policyNumber: string; effectiveOn: string; expiresOn: string };

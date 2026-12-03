@@ -34,6 +34,13 @@ export const SEED_FRANCHISEE = Object.freeze({
   office: Object.freeze({ street: "100 Demo Franchise Way", city: "Corpus Christi", postalCode: "78401", phone: "(361) 555-0142" }),
   territory: Object.freeze({ name: "Demo Franchise Territory", counties: Object.freeze(["Kleberg", "Kenedy"]) }),
   owner: Object.freeze({ email: "demo.franchise.owner@example.com", name: "Demo Franchise Owner" }),
+  /*
+   * The FDD receipt (0140), recorded before the agreement. 2026-10-18 plus the
+   * fourteen full days that follow allows an agreement from 2026-11-02, the
+   * seed's existing day, so the agreement already on development stays true.
+   */
+  fddReceivedOn: "2026-10-18",
+  fddVersion: "DEMONSTRATION FDD, not an issued document",
   agreementSignedOn: "2026-11-02",
   carrier: "Demo Mutual Insurance (DEMONSTRATION)",
   effectiveOn: "2026-11-01",
@@ -64,7 +71,7 @@ export const SEED_SCRIPT = "npx tsx --conditions=react-server scripts/seed-franc
  */
 export async function seededFranchisee(db) {
   if (!db) return { ok: false, why: "no development database client" };
-  const { data: f, error } = await db.from("eng_franchisees").select("id, status, agreement_signed_on").eq("legal_name", SEED_FRANCHISEE.legalName).maybeSingle();
+  const { data: f, error } = await db.from("eng_franchisees").select("id, status, agreement_signed_on, fdd_received_on").eq("legal_name", SEED_FRANCHISEE.legalName).maybeSingle();
   if (error) return { ok: false, why: `the franchisee could not be read: ${error.message}` };
   if (!f) return { ok: false, why: `${SEED_FRANCHISEE.legalName} is not on this database; run: ${SEED_SCRIPT}` };
   const [{ data: t }, { data: m }, { data: c }] = await Promise.all([
@@ -75,11 +82,12 @@ export async function seededFranchisee(db) {
   const missing = [];
   if (!(t ?? []).length) missing.push("a territory");
   if (!(m ?? []).length) missing.push("a member");
+  if (!f.fdd_received_on) missing.push("an FDD receipt");
   if (!f.agreement_signed_on) missing.push("an agreement");
   if ((c ?? []).length < SEED_FRANCHISEE.certificates.length) missing.push(`${SEED_FRANCHISEE.certificates.length} certificates (has ${(c ?? []).length})`);
   if (missing.length) return { ok: false, why: `${SEED_FRANCHISEE.legalName} lacks ${missing.join(", ")}; run: ${SEED_SCRIPT}` };
 
-  const { data: e, error: eError } = await db.from("eng_franchisees").select("id, status, agreement_signed_on").eq("legal_name", SEED_ONBOARDING.legalName).maybeSingle();
+  const { data: e, error: eError } = await db.from("eng_franchisees").select("id, status, agreement_signed_on, fdd_received_on").eq("legal_name", SEED_ONBOARDING.legalName).maybeSingle();
   if (eError) return { ok: false, why: `the second franchisee could not be read: ${eError.message}` };
   if (!e) return { ok: false, why: `${SEED_ONBOARDING.legalName} is not on this database; run: ${SEED_SCRIPT}` };
   const [{ data: et }, { data: em }, { data: ec }] = await Promise.all([
@@ -89,6 +97,7 @@ export async function seededFranchisee(db) {
   ]);
   const recorded = [];
   if (e.status !== "onboarding") recorded.push(`status ${e.status}`);
+  if (e.fdd_received_on) recorded.push("an FDD receipt");
   if (e.agreement_signed_on) recorded.push("an agreement");
   if ((et ?? []).length) recorded.push("a territory");
   if ((em ?? []).length) recorded.push("a member");
@@ -104,7 +113,8 @@ export function franchiseSeedScreens(seed) {
   return [
     { path: `/portal/franchisees?id=${seed.id}`, role: "admin", name: "franchisees: the seeded franchisee's record" },
     { path: "/portal/franchise", role: "franchisee_owner", name: "franchise: as the seeded franchisee's owner" },
-    { path: `/portal/franchisees?id=${seed.onboardingId}`, role: "admin", name: "franchisees: the record with nothing recorded, its agreement form" },
+    /* Since 0140 a record with nothing recorded shows the FDD receipt form; the agreement form waits for a receipt. */
+    { path: `/portal/franchisees?id=${seed.onboardingId}`, role: "admin", name: "franchisees: the record with nothing recorded, its FDD receipt form" },
   ];
 }
 

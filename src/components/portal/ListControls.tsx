@@ -28,6 +28,7 @@ export function ListControls({
   direction,
   csvHref,
   keep,
+  clearHref,
 }: {
   action: string;
   search: string;
@@ -40,6 +41,8 @@ export function ListControls({
   csvHref?: string;
   /** Values the form carries unchanged, such as the month a list is of, so a search stays inside it. */
   keep?: Record<string, string>;
+  /** Where Clear goes when the list lives inside a record, so clearing keeps the record open. Defaults to `action`. */
+  clearHref?: string;
 }) {
   return (
     <form method="get" action={action} className="mb-4 flex flex-wrap items-end gap-3 print:hidden" role="search">
@@ -91,7 +94,7 @@ export function ListControls({
       >
         Show
       </button>
-      <Link href={action} className="inline-flex min-h-[44px] items-center px-2 text-[14px] font-semibold text-[var(--navy)] underline">
+      <Link href={clearHref ?? action} className="inline-flex min-h-[44px] items-center px-2 text-[14px] font-semibold text-[var(--navy)] underline">
         Clear
       </Link>
       {csvHref ? (

@@ -39,6 +39,8 @@ const TODAY = "2026-11-11";
 const cert = (kind, over = {}) => ({ kind, effectiveOn: "2026-01-01", expiresOn: "2027-01-01", withdrawn: false, ...over });
 const ready = {
   today: TODAY,
+  /* 0140: the FDD received fifteen days or more before the agreement (a-franchisee-waits-fourteen-full-days-after-the-fdd.mjs). */
+  fddReceivedOn: "2026-10-15",
   agreementSignedOn: "2026-11-01",
   certificates: [cert("general_liability"), cert("auto"), cert("workers_compensation")],
   owners: [{ name: "Owner One", graduated: true }],
@@ -83,9 +85,9 @@ const keeperGuarded = exported.filter((name) => {
   const firstLines = body.split("\n").slice(1, 4).join("\n");
   return /if \(!(a|keeper\(actor\))\) return refuse\(NOT_ALLOWED\);/.test(firstLines);
 });
-check("B: every act and read asks franchise.manage first", exported.length === 5 && keeperGuarded.length === exported.length, `${keeperGuarded.length} of ${exported.length}: ${exported.join(", ")}`);
+check("B: every act and read asks franchise.manage first", exported.length === 6 && keeperGuarded.length === exported.length, `${keeperGuarded.length} of ${exported.length}: ${exported.join(", ")}`);
 check("B: the keeper is franchise.manage", /const keeper = \(actor: Actor \| null\): Actor \| null => \(actor && can\(actor, "franchise\.manage"\) \? actor : null\);/.test(lib));
-const agreement = lib.slice(lib.indexOf("export async function recordAgreement("), lib.indexOf("export type CertificateInput"));
+const agreement = lib.slice(lib.indexOf("export async function recordAgreement("), lib.indexOf("export async function recordFddReceipt("));
 check("B: the agreement is audited before it is written", agreement.indexOf("writeAuditOrRefuse(") > 0 && agreement.indexOf("writeAuditOrRefuse(") < agreement.indexOf(".update("));
 check("B: the agreement is written only while none is recorded", /\.is\("agreement_signed_on", null\)/.test(agreement));
 check("B: a day in the future is refused", /if \(day > todayInFirmCalendar\(\)\) return refuse\(/.test(agreement));

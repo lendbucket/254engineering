@@ -10,17 +10,20 @@
  *   health         its onboarding steps met (X4), and certificates of
  *                  insurance that expire within 45 days, the warning the
  *                  firm's own register already uses first (0090).
- *   collection     NOT COMPUTED. Nothing records a payment from a franchisee,
- *                  so the report says so rather than showing what is due as
- *                  if it were collected.
+ *   collection     WHAT WAS ACTUALLY COLLECTED, since 0141 (Robert's add-on
+ *                  of 2026-11-29, item 2: "The 'not recorded' collection
+ *                  line turns into what was actually collected"). Read off
+ *                  the franchise invoices on record for last month, the
+ *                  month most recently invoiced, by collectionFor and
+ *                  collectionLine in franchise-invoice-rules.ts: paid, open
+ *                  and failed, and what was paid. A month with no invoice
+ *                  says so; what is due is never shown as collected.
  *   Item 19        SILENT IN YEAR ONE, Robert's ruling of 2026-11-10 (FR4):
  *                  no performance figure is assembled for it.
  */
 
 export const CERTIFICATE_WARNING_DAYS = 45;
 
-export const COLLECTION_LINE =
-  "Not recorded: no payment from a franchisee is recorded on the platform yet, so what is due is not shown as collected.";
 export const ITEM_19_LINE = "Silent in year one (Robert's ruling of 2026-11-10, FR4): no performance figure is assembled.";
 
 const DAY_MS = 86_400_000;
