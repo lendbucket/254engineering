@@ -1,6 +1,7 @@
 import Script from "next/script";
 import type { CSSProperties, DetailedHTMLProps, HTMLAttributes } from "react";
 import { SITE_SEARCH_API_URL, SITE_SEARCH_SCRIPT } from "@/config/site-search";
+import { SearchNoThumbnails } from "./SearchNoThumbnails";
 
 /**
  * THE SITE SEARCH BAR, Cloudflare's `search-bar-snippet`, results only.
@@ -118,6 +119,7 @@ export function SiteSearch({ where }: { where: "header" | "menu" }) {
         style={THEME}
         className="block w-full"
       />
+      <SearchNoThumbnails />
     </div>
   );
 }
