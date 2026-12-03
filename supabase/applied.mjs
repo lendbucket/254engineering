@@ -5083,6 +5083,76 @@ export const APPLIED = [
       "returning timestamptz with search_path pinned, EXECUTE false for anon and authenticated and true for " +
       "service_role, and 0.04 s from the clock, every prediction met).",
   },
+  {
+    file: "0140_a_franchisee_waits_fourteen_full_days_after_the_fdd.sql", appliedBy: "apply_migration",
+    fingerprint: "9e264b58d224dcec608e5ab0b97bd9a5",
+    behaviour: "2dbdf2a2a19f929674672e1808a917ef",
+    /*
+     * Production: applied 2026-12-03 03:19 UTC (21:19 Central on 2026-12-02)
+     * through apply_migration by the chat counterpart, in the sitting Robert
+     * approved at 21:18 Central ("all your recs", issue #1 7366456994), from
+     * feat/franchise-billing at 8717981 after board 46836595081 passed 65 of
+     * 65 on it; version 20261203031914; the file's sha256 afc50027, the raw
+     * form, equal to development's ledger hash, so byte identical to what
+     * development sat. Read back: shape 14bdcbc9 at 1729 columns to 9e264b58
+     * at 1733 columns, 130 tables, grants 204 unchanged, the trigger
+     * eng_franchisees_fdd_wait and the check eng_franchisees_fdd_whole
+     * present. Until this sitting it was pending by Robert's add-on of
+     * 2026-11-29, item 5.
+     */
+    production: "2026-12-03",
+    proves: { column: { table: "eng_franchisees", name: "fdd_received_on" } },
+    note:
+      "Both figures read off scripts/fingerprint-at.mjs on 2026-11-29 on the chain to 0140, with 0139 reproducing " +
+      "its recorded pair first (14bdcbc9 at 1729 columns, 0cea3058 at 1718 facts). Shape 1729 to 1733 columns: " +
+      "fdd_received_on, fdd_version, fdd_recorded_by and fdd_recorded_at on eng_franchisees; tables unchanged at 130. " +
+      "Behaviour 1718 to 1722 facts: the whole-or-nothing check, the foreign key on fdd_recorded_by, the trigger " +
+      "function and its trigger.",
+    because:
+      "WRITTEN 2026-11-29 ON feat/franchise-billing, FOR ROBERT'S ADD-ON OF 2026-11-29, ITEM 1, AND HIS RULING FQ3 " +
+      "(issue #1, 7265982865): the FDD receipt date and version on the franchisee record, and a trigger that refuses " +
+      "an agreement day earlier than fifteen days after the receipt, the fourteen full days that follow it, and keeps " +
+      "a recorded receipt from changing. It asks only when the agreement or the receipt is written, so a row whose " +
+      "agreement predates it keeps working. Additive. ON PRODUCTION SINCE 2026-12-03 (7366456994, version 20261203031914, shape " +
+      "9e264b58 at 1,733 columns, grants 204 unchanged, every prediction met). " +
+      "ON DEVELOPMENT SINCE 2026-11-30 (issue #1, 7268125575, on request 7267618720: apply_migration from 12c73de, " +
+      "shape 9e264b58 at 1,733 columns and 130 tables, role grants 204 unchanged, the four columns present and null " +
+      "on both rows, the check and the trigger present, the function's search_path pinned, EXECUTE false for anon and " +
+      "authenticated, every prediction met).",
+  },
+  {
+    file: "0141_a_franchisee_is_invoiced_what_its_statement_says.sql", appliedBy: "apply_migration",
+    fingerprint: "552def677b07c65a6659f34344070e7b",
+    behaviour: "c0a523b52090199b28bf50c0f5aaeaca",
+    /*
+     * Production: applied 2026-12-03 03:19 UTC (21:19 Central on 2026-12-02)
+     * through apply_migration by the chat counterpart, in the same sitting as
+     * 0140 (issue #1 7366456994), from 8717981; version 20261203031945; the
+     * file's sha256 b8192d50, the raw form, equal to development's ledger
+     * hash. Read back: shape 552def67 at 1753 columns and 131 tables, grants
+     * 204 unchanged, eng_franchise_invoices with row level security on and 0
+     * policies, the triggers eng_franchise_invoices_guard and
+     * eng_franchisees_billing_guard present. Production now matches
+     * development exactly. Until this sitting it was pending by Robert's
+     * add-on of 2026-11-29, item 5.
+     */
+    production: "2026-12-03",
+    proves: { table: "eng_franchise_invoices" },
+    note:
+      "Both figures read off scripts/fingerprint-at.mjs on 2026-11-30 on the chain to 0141, with 0140 reproducing " +
+      "its recorded pair first (9e264b58 at 1733 columns, 2dbdf2a2 at 1722 facts). Shape 1733 to 1753 columns: " +
+      "billing_email, stripe_customer_ref and stripe_customer_livemode on eng_franchisees, and the 17 of the new " +
+      "eng_franchise_invoices; tables 130 to 131. Behaviour 1722 to 1747 facts.",
+    because:
+      "WRITTEN 2026-11-30 ON feat/franchise-billing, FOR ROBERT'S ADD-ON OF 2026-11-29, ITEMS 2 AND 3: the franchisee's " +
+      "billing email and its Stripe customer on the franchisor's own account (Craftline Brands Franchising LLC, " +
+      "src/config/franchise-billing.ts, on his \"yes to all recs\" of 7270610305), written once; and one invoice row " +
+      "per franchisee per month carrying the statement's cents, whose month, amounts and Stripe invoice are written " +
+      "once and whose standing in Stripe alone moves, never deleted. Additive. ON PRODUCTION SINCE 2026-12-03 " +
+      "(7366456994, version 20261203031945, shape 552def67 at 1,753 columns and 131 tables, grants 204 unchanged, " +
+      "row level security on eng_franchise_invoices with 0 policies, every prediction met). ON DEVELOPMENT SINCE " +
+      "2026-11-30 (7271484507).",
+  },
 ];
 
 /*

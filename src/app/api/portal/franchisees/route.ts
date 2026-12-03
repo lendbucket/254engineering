@@ -12,8 +12,10 @@ import {
   setFranchiseeTerritory,
   type FranchiseeListQuery,
 } from "@/lib/franchisees";
-import { recordAgreement } from "@/lib/franchisee-onboarding";
+import { recordAgreement, recordFddReceipt } from "@/lib/franchisee-onboarding";
 import { statementFor } from "@/lib/franchise-statement";
+import { billingFor, createStripeCustomer, issueMonthlyInvoice, readInvoiceStanding, recordBillingEmail } from "@/lib/franchise-invoices";
+import { STANDING_LABEL, invoiceList, invoiceMonthLabel, invoiceQueryNarrows, invoiceQueryOf } from "@/lib/franchise-invoice-rules";
 import { CAPACITY_FEE_LINE } from "@/lib/franchise-statement-rules";
 import { FRANCHISE_FEES_RULED_ON, FRANCHISE_FEE_READINGS_ON } from "@/config/franchise-fees";
 import { mayExport } from "@/lib/list-exports";
@@ -36,6 +38,10 @@ export const dynamic = "force-dynamic";
  *        status        onboarding, operating, or ended with a reason
  *        territory     give it a sales territory, or take one off it
  *        member        give it a technician or rep, or take one off it
+ *        billing-email where it is billed (0141)
+ *        stripe-customer  make it a customer on the franchisor's Stripe account
+ *        invoice       invoice one ended month from its statement, test mode only
+ *        invoice-standing read how an invoice stands in Stripe now
  */
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
@@ -81,6 +87,43 @@ export async function GET(request: NextRequest) {
       rows: s.rows.map((r) => [r.month, r.orders, cents(r.revenueCents), cents(r.royaltyCents), cents(r.brandFundCents), cents(r.technologyFeeCents), cents(r.totalCents)]),
     });
     return new NextResponse(statementBody, { headers: csvHeaders("franchise-statement.csv") });
+  }
+
+  /* One franchisee's invoices (0141), on the same admin gate, the audit row written before the file. */
+  const invoicesId = params.get("invoices");
+  if (invoicesId) {
+    const read = await billingFor(actor, invoicesId);
+    if (!read.ok) return bad(`${read.error} No file was made.`, 500);
+    const b = read.billing;
+    /* The list the page showed: the same search, filters and order (section 2d, Robert's answer 8 of 2026-11-30), every page of it. */
+    const iq = invoiceQueryOf(Object.fromEntries(params.entries()));
+    const listed = invoiceList(b.invoices, iq, invoiceMonthLabel);
+    const refusedInvoices = await auditExportOrRefuse(actor, "export.franchise_invoices", `Exported ${listed.length} of ${b.invoices.length} franchise invoices as CSV`, invoicesId);
+    if (refusedInvoices) return bad(refusedInvoices, 503);
+    const money = (v: number | null) => (v === null ? "" : (v / 100).toFixed(2));
+    const invoicesBody = csv({
+      preamble: [
+        ["Franchise invoices", `${listed.length} of ${b.invoices.length} on record`],
+        ["Narrowed by", invoiceQueryNarrows(iq) ? [iq.q ? `search "${iq.q}"` : "", iq.standing !== "all" ? `standing ${STANDING_LABEL[iq.standing]}` : "", iq.mode !== "all" ? `mode ${iq.mode}` : ""].filter(Boolean).join(", ") : "Nothing: every invoice on record"],
+        ["Billing email", b.billingEmail ?? "Not recorded"],
+        ["Stripe customer", b.stripeCustomerRef ?? "Not made"],
+        ["Engineering capacity fee", CAPACITY_FEE_LINE],
+      ],
+      headers: ["Month", "Invoice", "Mode", "Royalty", "Brand fund", "Technology fee", "Total", "Paid", "Standing", "Read from Stripe"],
+      rows: listed.map((i) => [
+        i.month,
+        i.number ?? i.stripeInvoiceRef,
+        i.livemode ? "Live" : "Test",
+        money(i.royaltyCents),
+        money(i.brandFundCents),
+        i.technologyFeeCents === null ? "Not yet due" : money(i.technologyFeeCents),
+        money(i.totalCents),
+        money(i.amountPaidCents),
+        STANDING_LABEL[i.standing],
+        formatInFirmZone(i.statusReadAt) ?? i.statusReadAt,
+      ]),
+    });
+    return new NextResponse(invoicesBody, { headers: csvHeaders("franchise-invoices.csv") });
   }
 
   const list = await listFranchisees(actor, queryFrom(params));
@@ -143,8 +186,29 @@ async function handlePOST(request: NextRequest) {
     const result = await setFranchiseeTerritory(actor, { id: str(body.id), territoryId: str(body.territoryId), holds: body.holds === true });
     return result.ok ? NextResponse.json(result) : bad(result.error, 422);
   }
+  if (action === "fdd") {
+    const result = await recordFddReceipt(actor, { id: str(body.id), receivedOn: str(body.receivedOn), version: str(body.version) });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
   if (action === "agreement") {
     const result = await recordAgreement(actor, { id: str(body.id), signedOn: str(body.signedOn) });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
+  /* Franchise billing (0141; Robert's add-on of 2026-11-29, items 2 and 3): the franchisor's own Stripe account, test mode only. */
+  if (action === "billing-email") {
+    const result = await recordBillingEmail(actor, { id: str(body.id), email: str(body.email) });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
+  if (action === "stripe-customer") {
+    const result = await createStripeCustomer(actor, { id: str(body.id) });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
+  if (action === "invoice") {
+    const result = await issueMonthlyInvoice(actor, { id: str(body.id), month: str(body.month) });
+    return result.ok ? NextResponse.json(result) : bad(result.error, 422);
+  }
+  if (action === "invoice-standing") {
+    const result = await readInvoiceStanding(actor, { invoiceId: str(body.invoiceId) });
     return result.ok ? NextResponse.json(result) : bad(result.error, 422);
   }
   if (action === "member") {

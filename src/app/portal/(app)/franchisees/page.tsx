@@ -5,7 +5,7 @@ import { ListControls, Pager, listHref } from "@/components/portal/ListControls"
 import { PhoneLink } from "@/components/portal/PhoneLink";
 import { Chip, EmptyState, PageHead, Panel } from "@/components/portal/surfaces";
 import { RetryButton } from "@/components/portal/Unreachable";
-import { formatInFirmZone } from "@/lib/firm-calendar";
+import { formatInFirmZone, todayInFirmCalendar } from "@/lib/firm-calendar";
 import { FRANCHISEE_STATUSES, FRANCHISEE_STATUS_LABEL, type FranchiseeStatus } from "@/lib/franchisee-rules";
 import { franchiseeDetail, listFranchisees, type FranchiseeRow } from "@/lib/franchisees";
 import { mayExport } from "@/lib/list-exports";
@@ -13,14 +13,39 @@ import { currentActor } from "@/lib/ops-auth";
 import { can } from "@/lib/ops-authz";
 import { LIST_NOT_LOADED } from "@/lib/outcome-copy";
 import { MemberControls, NewFranchiseeForm, OfficeForm, StatusForm, TerritoryControls } from "./FranchiseesClient";
-import { AgreementForm, CertificateForm, WithdrawCertificate } from "./OnboardingClient";
+import { AgreementForm, CertificateForm, FddReceiptForm, WithdrawCertificate } from "./OnboardingClient";
 import { onboardingFor, type FranchiseeCertificate } from "@/lib/franchisee-onboarding";
-import { CERTIFICATE_KINDS, CERTIFICATE_KIND_LABEL } from "@/lib/franchisee-onboarding-rules";
+import { CERTIFICATE_KINDS, CERTIFICATE_KIND_LABEL, earliestAgreementDay } from "@/lib/franchisee-onboarding-rules";
+import { fddIssueSentence } from "@/config/franchise-fdd";
 import { statementFor } from "@/lib/franchise-statement";
 import { CAPACITY_FEE_LINE, type StatementRow } from "@/lib/franchise-statement-rules";
 import { moneyOr } from "@/lib/ops-money";
 import { franchisorReport } from "@/lib/franchisor-report";
-import { COLLECTION_LINE, ITEM_19_LINE } from "@/lib/franchisor-report-rules";
+import { ITEM_19_LINE } from "@/lib/franchisor-report-rules";
+import { billingFor, type FranchiseInvoice } from "@/lib/franchise-invoices";
+import {
+  INVOICE_SORTS,
+  INVOICE_SORT_LABEL,
+  STANDING_LABEL,
+  collectionLine,
+  invoiceList,
+  invoiceMonthLabel,
+  invoiceQueryNarrows,
+  invoiceQueryOf,
+  type InvoiceStanding,
+} from "@/lib/franchise-invoice-rules";
+import { FRANCHISE_BILLING } from "@/config/franchise-billing";
+import { firmName } from "@/lib/launch";
+import { BillingEmailForm, InvoiceMonthForm, ReadStandingButton, StripeCustomerButton } from "./BillingClient";
+
+const STANDING_TONE: Record<InvoiceStanding, "good" | "warn" | "neutral"> = {
+  paid: "good",
+  open: "warn",
+  failed: "warn",
+  void: "neutral",
+  uncollectible: "warn",
+  draft: "neutral",
+};
 
 const statementMonth = (month: string) => formatInFirmZone(`${month}-15T12:00:00Z`, { month: "long", year: "numeric" }) ?? month;
 const STATEMENT_COLUMNS: Column<StatementRow & { id: string }>[] = [
@@ -63,7 +88,7 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
   const actor = await currentActor();
   if (!can(actor, "franchise.manage")) notFound();
   const params = await searchParams;
-  if (params.id) return <FranchiseeView id={params.id} />;
+  if (params.id) return <FranchiseeView id={params.id} params={params} />;
 
   const status = (FRANCHISEE_STATUSES as readonly string[]).includes(String(params.status)) ? (params.status as FranchiseeStatus) : "all";
   const sort = params.sort === "newest" || params.sort === "oldest" ? params.sort : "name";
@@ -95,6 +120,16 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
     },
     { key: "revenue", header: "Revenue this month", numeric: true, cell: (r) => (health(r) ? moneyOr(health(r)!.revenueThisMonthCents, "Not known") : "Not read") },
     { key: "due", header: "Due this month", numeric: true, cell: (r) => (health(r) ? moneyOr(health(r)!.dueThisMonthCents, "Not known") : "Not read") },
+    {
+      key: "invoice",
+      header: "Last month's invoice",
+      cell: (r) => {
+        const h = health(r);
+        if (!h) return "Not read";
+        const i = h.lastMonthInvoice;
+        return i ? <Chip label={`${STANDING_LABEL[i.standing]}, ${moneyOr(i.amountPaidCents)} of ${moneyOr(i.totalCents)}`} tone={STANDING_TONE[i.standing]} /> : "Not invoiced";
+      },
+    },
     { key: "office", header: "Office", desktopOnly: true, cell: officeLine },
     { key: "phone", header: "Phone", cell: (r) => (r.office.phone ? <PhoneLink phone={r.office.phone} /> : "None yet") },
     { key: "added", header: "Added", desktopOnly: true, cell: (r) => when(r.createdAt) },
@@ -129,8 +164,8 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
               <dd className="font-semibold text-[var(--ink)]">{moneyOr(report.report.dueThisMonthCents, "Not known: an order this month carries no total")}</dd>
             </div>
             <div>
-              <dt className="text-[var(--secondary)]">Collected</dt>
-              <dd className="text-[var(--ink)]">{COLLECTION_LINE}</dd>
+              <dt className="text-[var(--secondary)]">Collected, {statementMonth(report.report.lastMonth)}</dt>
+              <dd className="text-[var(--ink)]">{collectionLine(report.report.collectedLastMonth, statementMonth(report.report.lastMonth))}</dd>
             </div>
             <div className="sm:col-span-2">
               <dt className="text-[var(--secondary)]">Item 19 data set</dt>
@@ -210,7 +245,10 @@ export default async function FranchiseesPage({ searchParams }: { searchParams: 
   );
 }
 
-async function FranchiseeView({ id }: { id: string }) {
+/* A franchisee's invoices page at two years a page: one invoice a month. */
+const INVOICE_PAGE_SIZE = 24;
+
+async function FranchiseeView({ id, params }: { id: string; params: Record<string, string | undefined> }) {
   const actor = await currentActor();
   const read = await franchiseeDetail(actor, id);
   if (!read.ok) {
@@ -230,6 +268,32 @@ async function FranchiseeView({ id }: { id: string }) {
   const ended = f.status === "ended";
   const onboarding = await onboardingFor(actor, f.id);
   const statement = await statementFor(actor, f.id);
+  const billing = await billingFor(actor, f.id);
+  /* The months a franchise invoice may be asked for: ended months the statement has a line for and nothing is on record for yet. */
+  const currentMonth = todayInFirmCalendar().slice(0, 7);
+  const invoicedMonths = new Set(billing.ok ? billing.billing.invoices.map((i) => i.month) : []);
+  const invoiceableMonths = statement.ok
+    ? statement.statement.rows.filter((r) => r.month < currentMonth && !invoicedMonths.has(r.month)).map((r) => ({ value: r.month, label: statementMonth(r.month) }))
+    : [];
+  /* The invoices as a staff list (section 2d; Robert's answer 8 of 2026-11-30): searched, filtered, sorted and paged by the rules the CSV uses too. */
+  const invoiceQuery = invoiceQueryOf(params);
+  const listedInvoices = billing.ok ? invoiceList(billing.billing.invoices, invoiceQuery, invoiceMonthLabel) : [];
+  const invoicePage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
+  const invoicesShown = listedInvoices.slice((invoicePage - 1) * INVOICE_PAGE_SIZE, invoicePage * INVOICE_PAGE_SIZE);
+  const invoiceBase = { id: f.id, q: invoiceQuery.q || undefined, standing: invoiceQuery.standing, mode: invoiceQuery.mode, sort: invoiceQuery.sort, dir: invoiceQuery.dir };
+  const invoiceColumns: Column<FranchiseInvoice>[] = [
+    { key: "month", header: "Month", cell: (i) => statementMonth(i.month) },
+    { key: "number", header: "Invoice", cell: (i) => (i.hostedUrl ? <a href={i.hostedUrl} className="font-semibold text-[var(--navy)] underline">{i.number ?? i.stripeInvoiceRef}</a> : (i.number ?? i.stripeInvoiceRef)) },
+    { key: "mode", header: "Mode", desktopOnly: true, cell: (i) => (i.livemode ? "Live" : "Test") },
+    { key: "royalty", header: "Royalty", numeric: true, cell: (i) => moneyOr(i.royaltyCents) },
+    { key: "brand", header: "Brand fund", numeric: true, cell: (i) => moneyOr(i.brandFundCents) },
+    { key: "tech", header: "Technology fee", numeric: true, cell: (i) => (i.technologyFeeCents === null ? "Not yet due" : moneyOr(i.technologyFeeCents)) },
+    { key: "total", header: "Total", numeric: true, cell: (i) => moneyOr(i.totalCents) },
+    { key: "paid", header: "Paid", numeric: true, cell: (i) => moneyOr(i.amountPaidCents) },
+    { key: "standing", header: "Standing", cell: (i) => <Chip label={STANDING_LABEL[i.standing]} tone={STANDING_TONE[i.standing]} /> },
+    { key: "read", header: "Read", desktopOnly: true, cell: (i) => when(i.statusReadAt) },
+    { key: "refresh", header: "Stripe", cell: (i) => <ReadStandingButton invoiceId={i.id} /> },
+  ];
   const certificateColumns: Column<FranchiseeCertificate>[] = [
     { key: "kind", header: "Covers", cell: (c) => CERTIFICATE_KIND_LABEL[c.kind] ?? c.kind },
     { key: "carrier", header: "Carrier", cell: (c) => `${c.carrier}, ${c.policyNumber}` },
@@ -264,7 +328,7 @@ async function FranchiseeView({ id }: { id: string }) {
         <div className="flex flex-col gap-4">
           <Panel
             title="Onboarding"
-            description="Every step is met before it can start operating: the agreement signed, its certificates on file, its owner through the academy, and its technicians certified by the engineer."
+            description="Every step is met before it can start operating: the agreement signed, no sooner than 14 full days after it received the FDD, its certificates on file, its owner through the academy, and its technicians certified by the engineer."
           >
             {!onboarding.ok ? (
               <p role="alert" className="text-[14px] font-semibold text-[var(--ink)]">{onboarding.error}</p>
@@ -279,7 +343,18 @@ async function FranchiseeView({ id }: { id: string }) {
                     </li>
                   ))}
                 </ul>
-                {onboarding.onboarding.agreementSignedOn || ended ? null : <AgreementForm id={f.id} />}
+                {/* The FDD (0140; Robert's add-on of 2026-11-29, item 1): the issue date as configuration holds it, this franchisee's receipt, and the agreement form only once a receipt is on record. */}
+                <p className="mb-2 text-[14px] text-[var(--ink)]">
+                  <span className="font-semibold">FDD.</span>{" "}
+                  {onboarding.onboarding.fddReceivedOn
+                    ? `Received ${onboarding.onboarding.fddReceivedOn}, version ${onboarding.onboarding.fddVersion ?? "not named"}.`
+                    : "No FDD receipt is recorded for this franchisee."}{" "}
+                  <span className="text-[var(--secondary)]">{fddIssueSentence()}</span>
+                </p>
+                {onboarding.onboarding.fddReceivedOn || ended ? null : <FddReceiptForm id={f.id} />}
+                {onboarding.onboarding.agreementSignedOn || !onboarding.onboarding.fddReceivedOn || ended ? null : (
+                  <AgreementForm id={f.id} earliest={earliestAgreementDay(onboarding.onboarding.fddReceivedOn)} />
+                )}
                 <h3 className="mb-2 mt-4 text-[15px] font-semibold text-[var(--navy)]">Certificates of insurance</h3>
                 <DataTable
                   caption="Certificates of insurance"
@@ -322,6 +397,99 @@ async function FranchiseeView({ id }: { id: string }) {
                     <a href={`/api/portal/franchisees?format=csv&statement=${f.id}`} className="text-[14px] font-semibold text-[var(--navy)] underline">Download the statement as CSV</a>
                   </p>
                 ) : null}
+              </>
+            )}
+          </Panel>
+          <Panel
+            title="Invoices"
+            description={`One invoice a month from its statement, on ${FRANCHISE_BILLING.accountHolder}'s own Stripe account, never ${firmName()}'s: royalty, brand fund and the technology fee when due, each to the cent of the statement. Test mode only; no live invoice goes to anyone without Robert's word, and Stripe is never asked to send one.`}
+          >
+            {!billing.ok ? (
+              <p role="alert" className="text-[14px] font-semibold text-[var(--ink)]">{billing.error}</p>
+            ) : (
+              <>
+                <p className="mb-2 text-[14px] text-[var(--ink)]">
+                  <span className="font-semibold">Billed as.</span>{" "}
+                  {billing.billing.billingEmail ?? "No billing email is recorded."}{" "}
+                  {billing.billing.stripeCustomerRef
+                    ? `Stripe customer ${billing.billing.stripeCustomerRef}${billing.billing.stripeCustomerLivemode ? ", live" : ", test mode"}.`
+                    : null}
+                </p>
+                {billing.billing.missing.length ? (
+                  <ul className="mb-3 flex flex-col gap-1">
+                    {billing.billing.missing.map((s) => (
+                      <li key={s} className="text-[14px] text-[var(--ink)]">{s}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {ended ? null : !billing.billing.billingEmail ? (
+                  <BillingEmailForm id={f.id} />
+                ) : !billing.billing.stripeCustomerRef ? (
+                  <StripeCustomerButton id={f.id} />
+                ) : invoiceableMonths.length ? (
+                  <InvoiceMonthForm id={f.id} months={invoiceableMonths} />
+                ) : (
+                  <p className="text-[14px] text-[var(--secondary)]">Every ended month on its statement is invoiced. The next month can be invoiced once it ends.</p>
+                )}
+                <div className="mt-4">
+                  {billing.billing.invoices.length ? (
+                    <ListControls
+                      action="/portal/franchisees"
+                      keep={{ id: f.id }}
+                      clearHref={`/portal/franchisees?id=${f.id}`}
+                      search={invoiceQuery.q}
+                      searchLabel="Search month, invoice number or Stripe reference"
+                      filters={[
+                        {
+                          name: "standing",
+                          label: "Standing",
+                          value: invoiceQuery.standing,
+                          options: [{ value: "all", label: "Every standing" }, ...(Object.keys(STANDING_LABEL) as InvoiceStanding[]).map((s) => ({ value: s, label: STANDING_LABEL[s] }))],
+                        },
+                        {
+                          name: "mode",
+                          label: "Mode",
+                          value: invoiceQuery.mode,
+                          options: [
+                            { value: "all", label: "Test and live" },
+                            { value: "test", label: "Test" },
+                            { value: "live", label: "Live" },
+                          ],
+                        },
+                      ]}
+                      sorts={INVOICE_SORTS.map((s) => ({ value: s, label: INVOICE_SORT_LABEL[s] }))}
+                      sort={invoiceQuery.sort}
+                      direction={invoiceQuery.dir}
+                      csvHref={
+                        mayExport(actor, "franchise.manage")
+                          ? listHref("/api/portal/franchisees", { invoices: f.id, q: invoiceQuery.q || undefined, standing: invoiceQuery.standing, mode: invoiceQuery.mode, sort: invoiceQuery.sort, dir: invoiceQuery.dir }, { format: "csv" })
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  {billing.billing.invoices.length ? (
+                    <p className="mb-3 text-[14px] text-[var(--secondary)]">
+                      {listedInvoices.length} of {billing.billing.invoices.length} {billing.billing.invoices.length === 1 ? "invoice" : "invoices"}
+                      {invoiceQueryNarrows(invoiceQuery) ? ", narrowed by the search and filters above" : ""}.
+                    </p>
+                  ) : null}
+                  <DataTable
+                    caption="Invoices by month"
+                    columns={invoiceColumns}
+                    rows={invoicesShown}
+                    total={listedInvoices.length}
+                    empty={
+                      billing.billing.invoices.length ? (
+                        <EmptyState title="No invoice matches" body="Change the search or the filters, or choose Clear to show every invoice." />
+                      ) : (
+                        <EmptyState title="No invoice has been made yet" body="Once its billing email and Stripe customer are recorded, invoice an ended month from its statement above." />
+                      )
+                    }
+                  />
+                  {listedInvoices.length > INVOICE_PAGE_SIZE ? (
+                    <Pager page={invoicePage} pageSize={INVOICE_PAGE_SIZE} total={listedInvoices.length} hrefFor={(p) => listHref("/portal/franchisees", invoiceBase, { page: String(p) })} />
+                  ) : null}
+                </div>
               </>
             )}
           </Panel>
