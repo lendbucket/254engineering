@@ -14,11 +14,16 @@
  *
  * DEFERRED is window 1's. Robert's instruction of 2026-11-29: stay off every
  * file and table window 1 is touching. Window 1's franchise build (0126, 0128,
- * and 0140 pending on feat/franchise-billing) is still adding columns to these
- * four tables, so no phase 1 draft alters them. They are still firm scoped,
- * and the proof still asks about them, which is why its staged run is
- * expected to stay red on exactly these four until they are drafted after the
- * franchise migrations reach main.
+ * 0140 and 0141) made these five tables, so no phase 1 draft alters them yet.
+ * They are still firm scoped, and the proof still asks about them, which is
+ * why its staged run is expected to stay red on exactly these five until they
+ * are drafted.
+ *
+ * 0140 and 0141 reached main in cbe56f9 and this branch merged it on
+ * 2026-12-03 (Robert's answer 4 to 7376724558). 0141 added the chain's 131st
+ * table, eng_franchise_invoices, one invoice per franchisee per month keyed to
+ * eng_franchisees, so it is the franchisee's firm's row like its parent. The
+ * scope's figure of 130 in docs/sealnorth/scope.md section 1 predates it.
  */
 
 /** 254 Engineering, firm one. A fixed id so every staged file and the proof agree. */
@@ -55,10 +60,11 @@ export const NULLABLE = {
 
 /** Firm scoped, but not drafted yet: window 1 is building on them. */
 export const DEFERRED = {
-  eng_franchisees: "window 1's franchise build; 0140 adds four columns to it, pending on feat/franchise-billing",
+  eng_franchisees: "window 1's franchise build; 0140 and 0141 added columns to it, on main since cbe56f9",
   eng_franchisee_territories: "window 1's franchise build (0126)",
   eng_franchisee_members: "window 1's franchise build (0126)",
   eng_franchisee_certificates: "window 1's franchise build (0128)",
+  eng_franchise_invoices: "window 1's franchise build (0141, on main since cbe56f9)",
 };
 
 /**
@@ -98,11 +104,11 @@ export const PERMITTED_DEFINER = {
  * figure and the firm figure together, and that costs an edit here.
  */
 export const PINNED = {
-  tablesAtMain: 130,
+  tablesAtMain: 131,
   platform: 11,
   nullable: 7,
-  firm: 112,
-  deferred: 4,
+  firm: 113,
+  deferred: 5,
   platformUnique: 1,
   permittedDefiner: 1,
 };
