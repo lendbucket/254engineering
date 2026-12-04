@@ -202,8 +202,17 @@ export const SURFACES = [
      * session and was sent to /account: perf-audit reported it NOT MEASURED on
      * 3 of 3 runs in run 7082713762 and again in run 7121307050. security-audit
      * has always listed it as a front door.
+     *
+     * /account/forgot-password joined on 2026-11-28 (Robert's answer 6 of
+     * 2026-11-24, given on issue #1 as 7242473646). It is the same gap: a page
+     * for somebody who cannot sign in, declared as signed in, so every browser
+     * audit measured it under the customer probe's session. Unlike sign-up it
+     * does not redirect a signed-in customer (walk 2, 2026-11-15), so nothing
+     * went NOT MEASURED; the session it was measured under was simply not the
+     * one its readers arrive with. security-audit already lists it as a front
+     * door.
      */
-    publicRoutes: ["/account/login", "/account/set-password", "/account/sign-up"],
+    publicRoutes: ["/account/login", "/account/set-password", "/account/sign-up", "/account/forgot-password"],
     apiDirs: ["src/app/api/account"],
     componentDirs: ["src/components/order"],
     session: "customer",

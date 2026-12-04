@@ -151,4 +151,8 @@ check(
 );
 
 console.log(wrong === 0 ? "\nTravel is its own line and follows the trip." : `\n${wrong} check(s) wrong.`);
-process.exit(wrong === 0 ? 0 : 1);
+/* process.exitCode, never process.exit(): on Windows, exiting while a handle is
+ * still closing trips a libuv assertion (src\win\async.c) and the shell reads 127
+ * after every check has answered. The same repair preflight-audit and
+ * placeholder-audit carry. Robert's answer 3 to 7309839057. */
+process.exitCode = wrong === 0 ? 0 : 1;

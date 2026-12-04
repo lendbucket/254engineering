@@ -24,7 +24,7 @@
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { auditClient, refOf, DEVELOPMENT_REF } from "./db-target.mjs";
-import { signInFully } from "./probe-mfa.mjs";
+import { signInFully, signInOnly } from "./probe-mfa.mjs";
 
 /** Obviously fake, and the domain is what teardown sweeps on. */
 export const PROBE_DOMAIN = "audit-probe.invalid";
@@ -295,8 +295,18 @@ function client(label) {
  * the note at the top of this file: four different faults arrived at the caller
  * as one indistinguishable value, and four audits turned that value into a
  * failed check about something they had not looked at.
+ *
+ * `{ pending: true }` hands back a session WAITING ON ITS SECOND FACTOR rather
+ * than a full one: the account enrols a real factor exactly as above, then signs
+ * in again with its password alone, which lands on /portal/mfa. That is the
+ * only session the challenge screen renders for (Robert's answer 6 of
+ * 2026-11-24, given as 7242473646). A pending session lives ten minutes
+ * (PENDING_TTL_SECONDS in src/lib/ops-session.ts), so the probe also carries
+ * `pendingCookie()`, which signs in again for a fresh one: a caller measuring
+ * the screen late in a long run asks for it at that moment rather than using
+ * one that has lapsed and been redirected to the sign in screen.
  */
-export async function createProbe(base, role, label = "audit") {
+export async function createProbe(base, role, label = "audit", opts = {}) {
   const d = client(label);
   if (!d) return probeFailure(role, "no database client, so no probe account could be made");
 
@@ -382,6 +392,25 @@ export async function createProbe(base, role, label = "audit") {
     console.error(
       "[portal-probe] " + role + " could not reach a full session: " + (signedIn.error ?? "no cookie"),
     );
+  }
+
+  /*
+   * THE PENDING VARIANT. Only from a full session, so the factor it is pending
+   * on is one that was really enrolled. The redirect is read, as signInFully
+   * reads it: a sign in that does not land on the challenge is a fault named
+   * here, never a cookie handed on as if it were pending.
+   */
+  if (opts.pending && signedIn.cookie) {
+    const pendingCookie = async () => {
+      const again = await signInOnly(base, email, password);
+      if (!again.ok) return { cookie: null, fault: `the second sign in was refused: HTTP ${again.status}` };
+      if (again.redirect !== "/portal/mfa") {
+        return { cookie: null, fault: `the second sign in landed on ${again.redirect ?? "nothing"}, not the challenge at /portal/mfa` };
+      }
+      return { cookie: again.cookie, fault: null };
+    };
+    const first = await pendingCookie();
+    return { id: data.user.id, email, role, cookie: first.cookie, fault: first.fault, pending: true, pendingCookie };
   }
 
   /* A sign in that fails is a fault too, and says so to the caller as well as
