@@ -62,7 +62,7 @@ if (!db) {
 
 const { DEFAULT_ROLES } = await import("../src/lib/ops-authz.ts");
 const { createFranchisee, saveOffice, setFranchiseeTerritory, setFranchiseeMember } = await import("../src/lib/franchisees.ts");
-const { recordAgreement, recordCertificate } = await import("../src/lib/franchisee-onboarding.ts");
+const { recordAgreement, recordCertificate, recordFddReceipt } = await import("../src/lib/franchisee-onboarding.ts");
 const { createTerritory, setTerritoryCounties } = await import("../src/lib/crm-territories.ts");
 
 const made = [];
@@ -184,6 +184,18 @@ if (membership) {
   made.push(`eng_franchisee_members: ${SEED_FRANCHISEE.owner.name}`);
 }
 
+// ------------------------------------------------------------ the FDD receipt
+/* 0140: recorded before the agreement, which waits fourteen full days after it. */
+const { data: fddRow, error: fddError } = await db.from("eng_franchisees").select("fdd_received_on").eq("id", fid).maybeSingle();
+if (fddError) stop(`the FDD receipt could not be read: ${fddError.message}`);
+if (fddRow?.fdd_received_on) {
+  found.push(`FDD received ${fddRow.fdd_received_on}`);
+} else {
+  const received = await recordFddReceipt(actor, { id: fid, receivedOn: SEED_FRANCHISEE.fddReceivedOn, version: SEED_FRANCHISEE.fddVersion });
+  if (!received.ok) stop(`the FDD receipt was refused: ${received.error}`);
+  made.push(`FDD receipt: ${SEED_FRANCHISEE.fddReceivedOn}, ${SEED_FRANCHISEE.fddVersion}`);
+}
+
 // --------------------------------------------------------------- the agreement
 if (franchisee.agreement_signed_on) {
   found.push(`agreement signed ${franchisee.agreement_signed_on}`);
@@ -237,7 +249,7 @@ for (const c of SEED_FRANCHISEE.certificates) {
 // --------------------------------------- the second seed, with nothing recorded
 /*
  * Robert's answer 1 of 2026-11-12 (to 6835287178): a demonstration franchisee
- * with nothing recorded, so the agreement form and every unmet step are
+ * with nothing recorded, so the FDD receipt form and every unmet step are
  * measured. Made through createFranchisee and nothing else; it must stay empty,
  * and scripts/lib/franchise-seed.mjs reports it as not whole if it gains
  * anything.

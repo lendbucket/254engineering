@@ -11,7 +11,57 @@ import { Done, Problem, fieldClass, ghostClass, labelClass, postJson, primaryCla
  * ask franchise.manage, which only admin holds.
  */
 
-export function AgreementForm({ id }: { id: string }) {
+/**
+ * The day the franchisee received the FDD and the version it received (0140;
+ * Robert's add-on of 2026-11-29, item 1). Recorded once, before the agreement,
+ * which waits fourteen full days after it.
+ */
+export function FddReceiptForm({ id }: { id: string }) {
+  const router = useRouter();
+  const [receivedOn, setReceivedOn] = useState("");
+  const [version, setVersion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div>
+        <label htmlFor={`fdd-day-${id}`} className={labelClass}>Day the franchisee received the FDD</label>
+        <input id={`fdd-day-${id}`} type="date" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} className={`${fieldClass} mt-1.5`} />
+      </div>
+      <div className="min-w-0">
+        <label htmlFor={`fdd-version-${id}`} className={labelClass}>FDD version, as written on it</label>
+        <input id={`fdd-version-${id}`} value={version} maxLength={120} onChange={(e) => setVersion(e.target.value)} className={`${fieldClass} mt-1.5`} />
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        className={primaryClass}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          setDone(null);
+          const result = await postJson("/api/portal/franchisees", { action: "fdd", id, receivedOn, version });
+          setBusy(false);
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          setDone(String(result.said ?? "Recorded."));
+          router.refresh();
+        }}
+      >
+        {busy ? "Recording" : "Record the FDD receipt"}
+      </button>
+      <div className="w-full">
+        <Problem message={error} />
+        <Done message={done} />
+      </div>
+    </div>
+  );
+}
+
+export function AgreementForm({ id, earliest }: { id: string; earliest: string }) {
   const router = useRouter();
   const [signedOn, setSignedOn] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,7 +71,7 @@ export function AgreementForm({ id }: { id: string }) {
     <div className="flex flex-wrap items-end gap-2">
       <div>
         <label htmlFor={`agreement-${id}`} className={labelClass}>Day the agreement was signed</label>
-        <input id={`agreement-${id}`} type="date" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} className={`${fieldClass} mt-1.5`} />
+        <input id={`agreement-${id}`} type="date" min={earliest} value={signedOn} onChange={(e) => setSignedOn(e.target.value)} className={`${fieldClass} mt-1.5`} />
       </div>
       <button
         type="button"

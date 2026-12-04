@@ -468,6 +468,26 @@ export const CREDENTIALS: Credential[] = [
       "with the link can reach.",
     rotated: "Never. Reyna Pay's keys removed from Preview 2026-09-21, which is not a rotation.",
   },
+  /*
+   * THE FRANCHISOR'S OWN STRIPE ACCOUNT. Robert's add-on of 2026-11-29, item
+   * 2, on the account he approved at 00:23 Central 2026-11-30 (issue #1,
+   * 7270610305): Craftline Brands Franchising LLC's account, kept apart from
+   * 254's STRIPE_SECRET_KEY. src/lib/franchise-stripe.ts refuses any key that
+   * is not a test key while src/config/franchise-billing.ts holds no live
+   * approval, and refuses 254's own key outright.
+   */
+  {
+    name: "FRANCHISE_STRIPE_SECRET_KEY",
+    kind: "test-only",
+    livesIn:
+      "NOWHERE yet, recorded 2026-11-30. Not in .env.local, not in Vercel. The proofs build their own sk_test_ strings " +
+      "and never reach Stripe. A real test key for the franchisor's account would be supplied by Robert in a shell " +
+      "only, never written to a file.",
+    grants:
+      "Making customers and invoices on the franchisor's Stripe account, in test mode only while no live approval " +
+      "is recorded. A live key is refused before a client exists.",
+    rotated: "Never set.",
+  },
   {
     name: "STRIPE_WEBHOOK_SECRET",
     kind: "secret",

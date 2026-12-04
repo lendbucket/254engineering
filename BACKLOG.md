@@ -195,6 +195,37 @@ seconds. The queue's growth is the entry "eng_jobs grows forever" below. The
 account count has no entry of its own, and is named here, with the queue,
 because a writer proof's single red sat beside both.
 
+## THE TRAVEL PROOF CRASHES AT EXIT ON THIS WINDOWS MACHINE: A LOCAL HARNESS FAULT, NOT A FINDING
+
+**Ruled 2026-11-30** (Robert's answer 6, issue #1 7279814076): recorded here as
+a local harness fault rather than a finding.
+
+**What was seen.** On 2026-11-30, run standalone on the operator's Windows
+machine, `scripts/proofs/travel-is-its-own-line-and-follows-the-trip.mjs`
+printed 24 of 24 PASS and then the process died in libuv teardown with exit
+code 127, so the shell reported a failure the proof never made. Every check had
+already answered.
+
+**Why it is not a finding.** `proofs-audit` runs each proof as a child process
+and takes its exit code as the verdict, and the board runs on `ubuntu-latest`.
+The nightly board 46373937160 on main `eff8f63` passed `proofs-audit` with this
+proof in it, so on the runner it exits 0. The crash has been seen only on this
+machine.
+
+**The probable cause, a hypothesis and not re-checked.** The proof ends with
+`process.exit(wrong === 0 ? 0 : 1)`. Four scripts already record a libuv
+assertion on Windows when `process.exit()` runs with a socket or handle still
+open, and each sets `process.exitCode` instead for that reason
+(`preflight-audit`, `preflight-build`, `placeholder-audit`,
+`protocol-register-check`), counted by a search for "libuv" under `scripts/`.
+
+**What would close it, and why it is not done.** Set `process.exitCode` in place
+of `process.exit()` in the proof, then run the proof standalone on Windows and
+read that it exits 0 on a pass and 1 on an injected wrong answer. That is a
+proof repair, so it needs its own run. It is not done because the ruling asked
+only for this record. **Until it is done,** a standalone Windows run of this
+proof is read by its PASS and FAIL lines, never by its exit code.
+
 ## A WRITERS DEV SERVER ANSWERS 404 ON NESTED PAGES, TWICE IN SIX DAYS, UNEXPLAINED
 
 **IT RECURRED ON 2026-11-17**, board 44136393166 (`fix/machine-lock-wx` at
