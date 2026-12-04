@@ -2,8 +2,9 @@
 
 Robert, 2026-11-30 overnight: the storage proof design, with nothing applied to any database.
 This is that design. It has two halves. The first runs now, against a replay. The second needs
-staged 01, 02 and 09 applied to development, which waits for window 1's franchise migrations
-on main and Robert's word.
+staged 01, 02 and 09 applied to development. Window 1's franchise migrations reached main in
+`cbe56f9` and this branch merged it on 2026-12-03; the chat applies the three files to development
+and posts the three reads below on issue #1, and the probe runs only on Robert's word after that.
 
 ## What storage holds today
 
@@ -98,9 +99,18 @@ This half proves what the replay cannot: whether the Storage API runs a firm tok
    bearer is a firm token. `assertFirmClient` refuses the wrong answer, and this read says whether it
    would.
 
-**The probe.** It is a script under `scripts/`, run through `db-target.mjs` so production is refused,
-using two firm clients minted by `supabaseForFirm`: firm one and a probe firm whose `sn_firms`
-row the run writes and removes itself.
+**The probe.** It is `scripts/sealnorth/storage-probe.mjs`, written 2026-12-03 and run nowhere
+until the chat has posted the three reads and Robert's word to run it is on issue #1 (his answers 1
+to 4 to 7376724558). It refuses without `--word <that comment id>`, refuses any project but
+development by ref, and takes its service role client from `db-target.mjs` with `neverProduction`.
+It uses two firm clients minted by `supabaseForFirm`: firm one and a probe firm,
+`5e000000-0000-4000-8000-000000000003`, slug `storage-probe`.
+
+**The probe firm's row is written once and kept** (Robert's answer 1). This design first said the
+run writes and removes it, and staged 01's `sn_firms_never_deleted` refuses every delete on
+`sn_firms`, so that teardown would have failed on its own row and left a new one each run. The row
+is written with `on conflict do nothing`, reused by every run, and set to `ended` with `--end` when
+the proof is done. The policies read the key's folder and the token's firm, never the status.
 
 For each of the 12 buckets:
 
@@ -119,8 +129,9 @@ for one and expects an error, and it never fetches a URL it was given for an obj
 own.
 
 **Teardown** is what CLAUDE.md section 6b permits: the run removes the objects it created, on development, by
-prefix through the service role, then removes its probe firm row, then reads back that nothing under
-`<probe firm>/` remains. A failed removal fails the run. The read-back is its own call.
+prefix through the service role, along with every key a wrongly allowed move, copy or upload could
+have made, then reads back that nothing under `<probe firm>/` and no such key remains. A failed
+removal fails the run. The read-back is its own pass. The probe firm's row stays.
 
 **Its prediction**, stated before it runs: 12 buckets, every probe firm step written or readable,
 every firm one step and every cross-firm step refused, 0 objects left under the probe prefix.
