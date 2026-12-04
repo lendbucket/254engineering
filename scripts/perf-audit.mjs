@@ -114,6 +114,7 @@ import { lcpElementOf, lcpElementAcross } from "./lib/lcp-element.mjs";
  */
 import { verdictFor, stabilityLimit } from "./lib/perf-verdict.mjs";
 import { allPages, measurableSurfaces } from "./lib/surfaces.mjs";
+import { guardedPublicPages } from "./lib/guard-session.mjs";
 import {
   createProbe,
   createPartnerProbe,
@@ -301,15 +302,47 @@ const PUBLIC_SUBJECTS = ROUTE_BUDGETS.map((r) => ({ ...r, session: "none", probe
  * than reporting that nobody measures it: those two routes carry a catalogue
  * and a checkout and are exactly the kind of page that grows quietly.
  */
-const INVENTORY_SUBJECTS = allPages().map((page) => ({
-  path: page.path,
-  name: page.name,
-  session: page.session,
-  probe: page.probe,
-  role: page.role,
-  surface: page.surface,
-  /* No kb: nothing outside the public site has a calibrated byte budget. */
-}));
+/*
+ * A PUBLIC PAGE IS MEASURED UNDER THE SESSION ITS OWN GUARD ASKS FOR.
+ *
+ * Robert's answer 6 of 2026-11-24 (7242473646) fixed the instance: /portal/mfa
+ * sits in the staff surface's public half, so the inventory hands it no
+ * session, and with none it redirects to /portal/login, so the gate reported
+ * it NOT MEASURED on every run (run 7082713762). That fix named the route, and
+ * /portal/mfa/enrol, with the same guard, stayed NOT MEASURED.
+ *
+ * Robert's answer 4 of 2026-11-30 (7279814076) closes the class: the session
+ * is derived from the guard in each public page's source by
+ * scripts/lib/guard-session.mjs, never from a list of routes. A page that
+ * needs a session waiting on its second factor is measured under the "pending"
+ * role, made by createProbe's pending option and minted fresh just before it is
+ * measured; one that needs a full session is measured under its surface's own.
+ */
+const GUARDED_PUBLIC = guardedPublicPages(measurableSurfaces());
+
+const INVENTORY_SUBJECTS = allPages().map((page) => {
+  const guarded = page.session === "none" ? GUARDED_PUBLIC.get(page.path) : undefined;
+  const surface = guarded ? measurableSurfaces().find((s) => s.key === page.surface) : null;
+  const asked =
+    guarded?.kind === "pending"
+      ? { session: "staff", probe: "createProbe", role: "pending" }
+      : guarded?.kind === "full"
+        ? { session: surface.session, probe: surface.probe, role: surface.defaultRole ?? null }
+        : { session: page.session, probe: page.probe, role: page.role };
+  return {
+    path: page.path,
+    name: page.name,
+    ...asked,
+    surface: page.surface,
+    /* No kb: nothing outside the public site has a calibrated byte budget. */
+  };
+});
+
+console.log(
+  `public pages whose guard asks for a session (${GUARDED_PUBLIC.size}): ${
+    [...GUARDED_PUBLIC].map(([path, g]) => `${path} as ${g.kind}`).join(", ") || "none"
+  }`,
+);
 
 const SUBJECTS =
   SCOPE === "all" ? [...PUBLIC_SUBJECTS, ...INVENTORY_SUBJECTS] : [...PUBLIC_SUBJECTS];
@@ -391,6 +424,8 @@ const sessionErrors = {};
 /** The principal a route needs, as one key: "staff:engineer", "customer:". */
 const sessionKeyOf = (route) => `${route.session}:${route.role ?? ""}`;
 const probesMade = { staff: false, partner: false, customer: false };
+/* The pending probe's way to a fresh half session, by session key. See below. */
+const renewers = {};
 
 {
   const needed = NO_SESSION || SCOPE !== "all"
@@ -405,7 +440,16 @@ const probesMade = { staff: false, partner: false, customer: false };
   for (const key of needed) {
     const [kind, role] = key.split(":");
     try {
-      if (kind === "staff") {
+      if (kind === "staff" && role === "pending") {
+        /* An administrator with a real enrolled factor, signed in with its
+         * password alone. Its fault, if any, is kept so the refusal below names
+         * it rather than printing a bare "no session". */
+        const probe = await createProbe(BASE, "admin", "perf-audit", { pending: true });
+        probesMade.staff = true;
+        sessions[key] = probe?.cookie ? `eng_ops=${probe.cookie}` : null;
+        if (probe?.fault) sessionErrors[key] = probe.fault;
+        if (probe?.pendingCookie) renewers[key] = probe.pendingCookie;
+      } else if (kind === "staff") {
         const probe = await createProbe(BASE, role, "perf-audit");
         probesMade.staff = true;
         sessions[key] = probe?.cookie ? `eng_ops=${probe.cookie}` : null;
@@ -625,6 +669,25 @@ for (const route of MEASURED) {
    * not be made. It is never skipped, because a skip is a route nobody notices
    * is unmeasured, which is how this gate came to measure zero portal screens.
    */
+  /*
+   * A HALF SESSION IS MINTED HERE, NOT AT THE TOP. A pending session lives ten
+   * minutes and this gate runs for twenty five, so the one made with the other
+   * probes would have lapsed by the time /portal/mfa came round, and the screen
+   * would redirect to the sign in page and be NOT MEASURED for a reason that
+   * has nothing to do with it. A renewal that fails replaces the cookie with
+   * null and names why, so the refusal below says so.
+   */
+  if (renewers[sessionKeyOf(route)] && !NO_SESSION) {
+    const key = sessionKeyOf(route);
+    try {
+      const fresh = await renewers[key]();
+      sessions[key] = fresh.cookie ? `eng_ops=${fresh.cookie}` : null;
+      if (fresh.fault) sessionErrors[key] = fresh.fault;
+    } catch (err) {
+      sessions[key] = null;
+      sessionErrors[key] = String(err?.message ?? err).split(String.fromCharCode(10))[0];
+    }
+  }
   const cookie = route.session === "none" ? null : sessions[sessionKeyOf(route)];
   if (route.session !== "none" && !cookie) {
     rec(
