@@ -69,6 +69,11 @@ async function closedRole(BASE, rec, slug, roleKey, label) {
   rec(`${label}: the closed page says it is closed`, html.includes("This position is closed"));
   rec(`${label}: the closed page carries no application flow`, !html.includes('data-testid="application-flow"'));
   rec(`${label}: the closed page is noindex`, /<meta[^>]+name="robots"[^>]+noindex/i.test(html));
+  /* Robert's answer 7 of 2026-12-28: the label reads "Closed position" on a closed role. */
+  rec(
+    `${label}: the closed page is labelled "Closed position", never "Open position"`,
+    html.includes("Closed position") && !html.includes("Open position"),
+  );
   const res = await fetch(`${BASE}/api/apply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -611,6 +616,18 @@ async function sharedChecks(ctx, BASE, rec, open) {
   );
   if (!open.engineer && !open.technician) {
     rec("careers hub: says no position is open", main.includes("No position is open"));
+    /*
+     * Robert's answers 6 and 7 of 2026-12-28. With nothing open the hub keeps a
+     * way forward, the contact sentence, and carries none of the three sections
+     * that describe applying, nor FAQ markup for the hidden questions.
+     */
+    rec(
+      "careers hub: links to /contact with the sentence for when a seat opens",
+      /To be told when a seat opens,\s*(<!-- -->)?\s*<a[^>]+href="\/contact"[^>]*>write to the firm<\/a>/.test(main),
+    );
+    const hidden = ["What happens after you apply", "Questions candidates actually ask", "How applications are read"].filter((t) => main.includes(t));
+    rec("careers hub: shows none of the three sections about applying", hidden.length === 0, hidden.join(", ") || "none shown");
+    rec("careers hub: carries no FAQPage markup for questions it does not show", !hub.includes('"@type":"FAQPage"'));
   }
   rec(
     "careers hub: carries no application form of its own",

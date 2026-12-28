@@ -47,7 +47,10 @@ export default function CareersPage() {
         Structured data describing answers that are not on the page is a manual
         action waiting to happen, which is why both consumers read one source.
       */}
-      <JsonLd data={faqSchema(faqs)} />
+      {/* Only while a role is open, because the visible block below is hidden
+          otherwise (Robert's answer 7 of 2026-12-28), and FAQ markup for
+          answers not on the page is the manual action named above. */}
+      {open.length > 0 ? <JsonLd data={faqSchema(faqs)} /> : null}
       {/*
         THE MARKUP COMES FROM schemaPositions, NOT FROM THE LIST ABOVE.
 
@@ -169,11 +172,25 @@ export default function CareersPage() {
         <Container>
           <div className="py-14 sm:py-18">
             {open.length === 0 ? (
-              <SectionHeading
-                eyebrow="Open positions"
-                title="No position is open"
-                lede="The firm is not hiring at the moment. When a seat opens it is described here as it actually is, including the engagement model and the parts people usually find out about late."
-              />
+              <>
+                <SectionHeading
+                  eyebrow="Open positions"
+                  title="No position is open"
+                  lede="The firm is not hiring at the moment. When a seat opens it is described here as it actually is, including the engagement model and the parts people usually find out about late."
+                />
+                {/* Robert's answer 6 of 2026-12-28, word for word, shown only
+                    while no role is open, so the page keeps a way forward. */}
+                <p className="mt-6 max-w-[65ch] text-[1rem] leading-[1.7] text-slate-muted">
+                  To be told when a seat opens,{" "}
+                  <Link
+                    href="/contact"
+                    className="font-semibold text-slate underline decoration-brass/50 underline-offset-4 hover:decoration-brass"
+                  >
+                    write to the firm
+                  </Link>
+                  .
+                </p>
+              </>
             ) : (
             <>
             <SectionHeading
@@ -221,7 +238,10 @@ export default function CareersPage() {
           section above. It argued the same four points, one of them under an
           identical title, and two versions of one argument on one page is how a
           reader stops believing either. */}
-      {/* Hiring process */}
+      {/* Hiring process. Hidden while no role is open (Robert's answer 7 of
+          2026-12-28): it describes applying, and there is nothing to apply to.
+          It comes back unchanged when a role reopens. */}
+      {open.length > 0 ? (
       <section className="border-b border-limestone-line">
         <Container>
           <div className="py-14 sm:py-18">
@@ -254,6 +274,7 @@ export default function CareersPage() {
           </div>
         </Container>
       </section>
+      ) : null}
 
       {/* Standards and integrity. The recruiting asset, so it gets a navy band
           and real estate rather than a paragraph at the bottom. */}
@@ -277,11 +298,16 @@ export default function CareersPage() {
       </Section>
 
       {/* The FAQ, feeding the schema above from the same array. */}
+      {/* The candidate questions and the equal opportunity statement are about
+          applying, so both are hidden while no role is open (answer 7). */}
+      {open.length > 0 ? (
       <Section id="questions" tone="white">
         <FaqBlock faqs={faqs} title="Questions candidates actually ask" />
       </Section>
+      ) : null}
 
       {/* Equal opportunity, full statement, its own block. */}
+      {open.length > 0 ? (
       <Section tone="sunk">
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">
@@ -301,6 +327,7 @@ export default function CareersPage() {
           </div>
         </div>
       </Section>
+      ) : null}
     </>
   );
 }
