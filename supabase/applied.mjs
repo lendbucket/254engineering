@@ -5153,6 +5153,24 @@ export const APPLIED = [
       "row level security on eng_franchise_invoices with 0 policies, every prediction met). ON DEVELOPMENT SINCE " +
       "2026-11-30 (7271484507).",
   },
+  {
+    file: "0142_a_partner_application_names_its_kind.sql", appliedBy: "apply_migration",
+    fingerprint: "839c67d0ab024b5dbfef3b62d2d3dff8",
+    behaviour: "7d31f46ed4bd6ed8c0ed05a48b6110d1",
+    production: null,
+    proves: { column: { table: "eng_roofer_applications", name: "partner_type" } },
+    note:
+      "Both figures read off scripts/fingerprint-at.mjs on 2026-12-28 on the chain to 0142, with 0141 reproducing " +
+      "its recorded pair first (552def67 at 1753 columns, c0a523b5 at 1747 facts). Shape 1753 to 1757 columns: " +
+      "partner_type, cities, license_number and work_needed on eng_roofer_applications. Behaviour 1747 to 1749 facts: " +
+      "the partner type check and the bounded answers check.",
+    because:
+      "PENDING: WRITTEN 2026-12-28 ON feat/partner-application-kinds, FOR ROBERT'S ADD-ON OF 2026-12-28 (P2, one " +
+      "program; plan 8160182249, B3). Not applied to development or production: Robert's rule is no migration " +
+      "without his word by file name, and that word has not been given. Additive: one column with a default every " +
+      "existing row already meets, three nullable columns, two checks, and the intake function replaced so a " +
+      "roofer's sign up writes what it wrote before.",
+  },
 ];
 
 /*
