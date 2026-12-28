@@ -45,7 +45,7 @@ export const POST_DATES: Record<string, { datePublished: string; dateModified: s
   "how-old-is-my-roof": { datePublished: "2026-10-18", dateModified: "2026-10-18" },
   "roof-certification-letter": { datePublished: "2026-10-18", dateModified: "2026-11-01" },
   "option-period-inspection": { datePublished: "2026-10-18", dateModified: "2026-10-25" },
-  "engineer-letter-for-roofers": { datePublished: "2026-10-18", dateModified: "2026-10-18" },
+  "engineer-letter-for-roofers": { datePublished: "2026-10-18", dateModified: "2026-12-28" },
   "hail-damage-roof-inspection": { datePublished: "2026-10-18", dateModified: "2026-10-18" },
   "roof-inspection-process": { datePublished: "2026-10-18", dateModified: "2026-10-20" },
   "roof-inspection-for-insurance": { datePublished: "2026-10-18", dateModified: "2026-10-18" },
