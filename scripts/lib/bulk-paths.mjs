@@ -149,7 +149,8 @@ export const BULK_PATHS = [
     refuses: ["assign", "selection", "delete", "silent"],
     note:
       "setLedgerStatus, which predates this section and is the one operator side bulk write the platform had. " +
-      "It is money: one press stamps approved_at or paid_at on up to three hundred rows, which is how the " +
+      "It is money: one press stamps approved_at or paid_at on every row ticked (written in IN_FILTER_CHUNK " +
+      "pieces since 2026-12-27, saying how many were stamped if a later piece fails), which is how the " +
       "process clock defect was found. `sealed` does not apply because it acts on ledger rows rather than " +
       "files, and `outward` does not because it sends nothing.",
   },
