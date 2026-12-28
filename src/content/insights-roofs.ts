@@ -626,7 +626,8 @@ export const roofInsights: Insight[] = [
     eyebrow: "For roofers",
     primaryKeyword: "engineer letter for roofers",
     datePublished: ROOFS_SECTION_DATE,
-    dateModified: ROOFS_SECTION_DATE,
+    /* Its git history (guide-dates-audit): the Windstorm link of 2026-12-28. */
+    dateModified: "2026-12-28",
     body: [
       {
         kind: "p",

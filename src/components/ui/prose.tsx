@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { PROSE_LINK } from "@/lib/prose-text";
 
 /**
  * Renders a body paragraph that may carry inline internal links.
@@ -34,7 +35,8 @@ import Link from "next/link";
  * map correctly refuses to count and readers correctly ignore.
  */
 
-const LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+/* One home for the token, shared with llms-full.txt's proseText (src/lib/prose-text.ts). */
+const LINK = PROSE_LINK;
 
 export function proseNodes(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -53,14 +55,6 @@ export function proseNodes(text: string): ReactNode[] {
   }
   if (last < text.length) nodes.push(text.slice(last));
   return nodes;
-}
-
-/**
- * The same string as plain words, for a surface that is not HTML: the anchor
- * text stays and the path goes, so llms-full.txt never prints a token.
- */
-export function proseText(text: string): string {
-  return text.replace(LINK, "$1");
 }
 
 export function ProseParagraph({

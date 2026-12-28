@@ -25,7 +25,7 @@ import { deliverablesFor, statedPriceCents, type CatalogEntry } from "@data/cata
 import { displayPhone, hoursLine, postalAddressLine } from "@/config/contact";
 import { isKnown, money } from "@/lib/ops-money";
 import { SITE_SEARCH_MCP_URL } from "@/config/site-search";
-import { proseText } from "@/components/ui/prose";
+import { proseText } from "@/lib/prose-text";
 
 /*
  * PRICE AND TURNAROUND, READ FROM THE CATALOG. Robert's GEO ruling of
