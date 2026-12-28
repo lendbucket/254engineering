@@ -77,6 +77,14 @@ const created = new Set();
 
 const out = [];
 const rec = (name, ok, note = "") => out.push({ name, ok, note });
+/*
+ * A FAILED READ IS COULD NOT TELL, NEVER A PASS. Robert's ruling D1,
+ * 2026-12-27. Reads that failed are named here, and the run cannot end green
+ * while any is.
+ */
+const unread = [];
+const readFailed = (what, error) =>
+  unread.push(`${what}: ${error ? error.message : "the read returned no rows array"}`);
 
 console.log("");
 console.log("========== ROUND 4B: 200 JOBS THROUGH THE QUEUE ==========");
@@ -218,11 +226,27 @@ rec(
   const ids = [...created];
   let live = 0;
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await db
+    const { data, error } = await db
       .from("eng_jobs")
       .select("id, effect_mode")
       .in("id", ids.slice(i, i + 100));
-    live += (data ?? []).filter((r) => r.effect_mode !== "no_external_effect").length;
+    /*
+     * A FAILED READ BACK IS NOT A CLEAN ONE. Robert's ruling D1, 2026-12-27.
+     * Until then a failed page added nothing to live, so the check passed and
+     * the drain ran over rows whose mode nobody had read. Not measured, so
+     * not drained.
+     */
+    if (error || !Array.isArray(data)) {
+      sayCouldNotTell(
+        [`the read back of enqueued rows ${i} to ${i + 99} failed: ${error ? error.message : "no rows array"}`],
+        "the mode of the rows this file created",
+      );
+      console.log("  REFUSED to drain: the rows this file created were not all read back.");
+      process.exitCode = COULD_NOT_TELL;
+      await new Promise((r) => setTimeout(r, 150));
+      process.exit(COULD_NOT_TELL);
+    }
+    live += data.filter((r) => r.effect_mode !== "no_external_effect").length;
   }
   rec(
     "every enqueued row reads back as no_external_effect",
@@ -305,10 +329,11 @@ let stillPending = 0;
 let stillRunning = 0;
 const ids = [...created];
 for (let i = 0; i < ids.length; i += 100) {
-  const { data } = await db
+  const { data, error } = await db
     .from("eng_jobs")
     .select("id, kind, status, attempts")
     .in("id", ids.slice(i, i + 100));
+  if (error || !Array.isArray(data)) readFailed(`final states of rows ${i} to ${i + 99}`, error);
   for (const r of data ?? []) {
     terminal[r.status] = (terminal[r.status] ?? 0) + 1;
     if (r.status === "pending") stillPending += 1;
@@ -352,7 +377,8 @@ rec(
 {
   let overAttempted = 0;
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await db.from("eng_jobs").select("id, attempts, status").in("id", ids.slice(i, i + 100));
+    const { data, error } = await db.from("eng_jobs").select("id, attempts, status").in("id", ids.slice(i, i + 100));
+    if (error || !Array.isArray(data)) readFailed(`attempts of rows ${i} to ${i + 99}`, error);
     overAttempted += (data ?? []).filter((r) => (r.attempts ?? 0) > 1 && r.status === "done").length;
   }
   rec(
@@ -376,15 +402,34 @@ for (let i = 0; i < ids.length; i += 100) {
   const { error } = await db.from("eng_jobs").delete().in("id", chunk);
   if (!error) removed += chunk.length;
 }
-const { count: left } = await db
-  .from("eng_jobs")
-  .select("id", { count: "exact", head: true })
-  .in("id", ids.slice(0, 100));
-rec("every job this run created was removed", removed === ids.length && (left ?? 0) === 0, `${removed} deleted`);
+/*
+ * Counted across EVERY chunk. Until D1 this counted the first hundred ids only
+ * and took the count without its error, so a failed count, or a row left
+ * behind past the hundredth, read as nothing left.
+ */
+let left = 0;
+for (let i = 0; i < ids.length; i += 100) {
+  const { count, error } = await db
+    .from("eng_jobs")
+    .select("id", { count: "exact", head: true })
+    .in("id", ids.slice(i, i + 100));
+  if (error || typeof count !== "number") readFailed(`teardown count of rows ${i} to ${i + 99}`, error);
+  else left += count;
+}
+rec("every job this run created was removed", removed === ids.length && left === 0, `${removed} deleted, ${left} left`);
 
 console.log("");
 for (const r of out) console.log(`  ${r.ok ? "PASS" : "FAIL"}: ${r.name}${r.note ? ` (${r.note})` : ""}`);
+for (const u of unread) console.log(`  COULD NOT TELL: ${u}`);
 console.log("");
 const failed = out.filter((r) => !r.ok);
-console.log(failed.length ? `ROUND 4B: ${failed.length} check(s) failed.` : `ROUND 4B: ${out.length} checks, all green.`);
-process.exitCode = failed.length ? 1 : 0;
+if (failed.length) {
+  console.log(`ROUND 4B: ${failed.length} check(s) failed.`);
+  process.exitCode = 1;
+} else if (unread.length) {
+  console.log(`ROUND 4B: COULD NOT TELL, ${unread.length} read(s) failed, so the checks above did not see every row and this is not a pass.`);
+  process.exitCode = COULD_NOT_TELL;
+} else {
+  console.log(`ROUND 4B: ${out.length} checks, all green.`);
+  process.exitCode = 0;
+}

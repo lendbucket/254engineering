@@ -55,6 +55,16 @@ const results = [];
 let failures = 0;
 /** Set when a probe could not be built, which is a verdict rather than a finding. */
 let setupFault = null;
+/**
+ * Checks whose read failed. Robert's ruling D1, 2026-12-27: a failed read is
+ * COULD NOT TELL, never a pass, so the run cannot end green while any is here.
+ */
+const unmeasured = [];
+function notMeasured(name, error) {
+  const why = error?.message ?? String(error ?? "the read returned no rows array");
+  unmeasured.push(`${name} (the read failed: ${why})`);
+  console.log(`  COULD NOT TELL: ${name} (the read failed: ${why})`);
+}
 
 function rec(name, ok, note = "") {
   results.push({ name, ok, note });
@@ -771,10 +781,12 @@ async function run() {
           : `${(probeOrders ?? []).length} swept`,
     );
 
-    const { data: strays } = await db
+    const { data: strays, error: straysError } = await db
       .from("eng_customer_users")
       .select("id, account_id")
       .like("email", `probe-door-%@${PROBE_DOMAIN}`);
+    if (straysError || !Array.isArray(strays))
+      notMeasured("the probe account holders to sweep were read", straysError);
     for (const row of strays ?? []) {
       await db.from("eng_customer_auth_tokens").delete().eq("customer_user_id", row.id);
       await db.from("eng_customer_users").delete().eq("id", row.id);
@@ -787,7 +799,7 @@ async function run() {
       await supersedeProbeAccount(db, row.account_id);
       if (acct?.client_id) await db.from("eng_clients").delete().eq("id", acct.client_id);
     }
-    const { data: left } = await db
+    const { data: left, error: leftError } = await db
       .from("eng_customer_users")
       .select("id")
       .like("email", `probe-door-%@${PROBE_DOMAIN}`);
@@ -803,24 +815,33 @@ async function run() {
      * The account is superseded rather than removed and that is asserted
      * separately below, so the two facts have two checks rather than one name.
      */
-    rec(
-      "every probe account HOLDER is removed",
-      (left ?? []).length === 0,
-      `${(left ?? []).length} left behind`,
-    );
+    if (leftError || !Array.isArray(left)) notMeasured("every probe account HOLDER is removed", leftError);
+    else rec("every probe account HOLDER is removed", left.length === 0, `${left.length} left behind`);
 
-    const { data: stillInUse } = await db
-      .from("eng_customer_accounts")
-      .select("id")
-      .in("id", (strays ?? []).map((r) => r.account_id).filter(Boolean))
-      .is("superseded_at", null);
-    rec(
-      "and every probe account is superseded rather than deleted",
-      (stillInUse ?? []).length === 0,
-      (stillInUse ?? []).length
-        ? `${(stillInUse ?? []).length} still in use, so a teardown discarded its error`
-        : "0048 refuses the delete, so teardown supersedes",
-    );
+    /*
+     * Until D1 both reads here dropped their error: a failed strays read asked
+     * about no accounts, a failed stillInUse read found none, and either way
+     * this passed. A sweep that could not read is not a clean sweep.
+     */
+    if (Array.isArray(strays)) {
+      const { data: stillInUse, error: stillInUseError } = await db
+        .from("eng_customer_accounts")
+        .select("id")
+        .in("id", strays.map((r) => r.account_id).filter(Boolean))
+        .is("superseded_at", null);
+      if (stillInUseError || !Array.isArray(stillInUse))
+        notMeasured("and every probe account is superseded rather than deleted", stillInUseError);
+      else
+        rec(
+          "and every probe account is superseded rather than deleted",
+          stillInUse.length === 0,
+          stillInUse.length
+            ? `${stillInUse.length} still in use, so a teardown discarded its error`
+            : "0048 refuses the delete, so teardown supersedes",
+        );
+    } else {
+      notMeasured("and every probe account is superseded rather than deleted", "the holders were never read");
+    }
   }
 }
 
@@ -843,6 +864,11 @@ if (failures) {
 if (setupFault) {
   console.log(`COULD NOT TELL: ${setupFault}`);
   console.log(`The other checks passed (${results.length}), but one door of three was not walked.`);
+  process.exit(COULD_NOT_TELL);
+}
+if (unmeasured.length) {
+  for (const u of unmeasured) console.log(`COULD NOT TELL: ${u}`);
+  console.log(`The other checks passed (${results.length}), but ${unmeasured.length} read(s) failed, so this is not a pass.`);
   process.exit(COULD_NOT_TELL);
 }
 console.log(`PASS: ${results.length} checks. Three doors, three accounts, three origins, one creation function.`);

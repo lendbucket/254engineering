@@ -314,6 +314,39 @@ rec(
   "a guard satisfied by any truthy value is a guard satisfied by a typo",
 );
 
+/*
+ * ===========================================================================
+ * 4. A COUNT THAT CANNOT BE READ IS NOT A CLEAN TEARDOWN. Robert's ruling D1,
+ * 2026-12-27.
+ * ===========================================================================
+ *
+ * Until D1 the counts took data without error, so a failed read of what can
+ * still sign in counted as zero and this returned ok true. The fake below
+ * answers every select on eng_customer_users with an error, as PostgREST does
+ * when a read fails, and the teardown must say it could not tell.
+ */
+const blind = fakeClient();
+const realFrom = blind.from;
+blind.from = (name) => {
+  const api = realFrom(name);
+  if (name !== "eng_customer_users") return api;
+  const settle = api._settle;
+  api._settle = () =>
+    api._op === "select" || api._op === null
+      ? Promise.resolve({ data: null, error: { message: "proof: the users read failed" } })
+      : settle();
+  return api;
+};
+probe.__setProbeClientForTests(blind);
+const unreadRun = await probe.destroyCustomerProbes("proof");
+rec(
+  "a failed count of what can still sign in is never ok, and the teardown names the read that failed",
+  unreadRun.ok === false &&
+    (unreadRun.unread ?? []).some((u) => /eng_customer_users: proof: the users read failed/.test(u)) &&
+    /COULD NOT TELL/.test(unreadRun.note ?? ""),
+  unreadRun.note,
+);
+
 probe.__setProbeClientForTests(null);
 
 const failed = out.filter((r) => !r.ok);
