@@ -4,6 +4,14 @@ Work that has been identified and deliberately not built yet. Nothing here is a
 commitment to a date. An item earns a place on this list by having a stated
 reason and, where one exists, the concrete incident that produced it.
 
+## OUTSIDE PROOF: THE THIRD-PARTY LISTINGS, MOSTLY NOT CHECKED
+
+Robert's add-on of 2026-12-28 (issue #1, 8167192418, item 7). The checklist and
+the status of each listing are in `docs/outside-proof.md`. Of nine, one was read
+live (the TBPELS roster, whose address and phone differ from the site's), one was
+read missing (BBB), and seven need a sign-in or a script and wait on Robert.
+Nothing on the site may claim a listing on the strength of that file.
+
 ## SEALNORTH: THE PLATFORM LICENSED TO OTHER REGISTERED FIRMS, SCOPED, NOT BUILT
 
 Robert's ruling of 2026-11-29 (issue #1, 7265982865): build the white label for
