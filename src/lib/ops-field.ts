@@ -18,7 +18,7 @@ import {
 } from "./revision-rules";
 import { VISIT_KIND_FOR, VISIT_KINDS, visitRefusal, visitState, type VisitAction, type VisitState } from "./visit-clock-rules";
 import { sha256Hex } from "./evidence-fingerprint";
-import { readEvery, readEveryIn } from "./bounded-read";
+import { IN_FILTER_CHUNK, readEvery, readEveryIn } from "./bounded-read";
 import { pushOfferTo } from "./ops-push";
 import { supabaseAdmin } from "./supabase";
 import type { Cents } from "./ops-money";
@@ -2947,8 +2947,8 @@ export async function setLedgerStatus(
    * THE DATABASE STAMPS WHEN A TECHNICIAN WAS APPROVED AND WHEN THEY WERE PAID.
    *
    * These two are money and they are written in BULK, which is the combination
-   * that makes the clock matter most: one operator press stamps up to three
-   * hundred ledger rows, and every one of them would carry this machine s idea
+   * that makes the clock matter most: one operator press stamps every ledger
+   * row somebody ticked, and every one of them would carry this machine s idea
    * of the time. A payment record whose timestamp depends on which host ran the
    * request is a payment record with two possible answers.
    *
@@ -2962,18 +2962,51 @@ export async function setLedgerStatus(
   if (status === "approved") patch.approved_at = DB_NOW;
   if (status === "paid") patch.paid_at = DB_NOW;
 
-  const { data, error } = await db.from("eng_tech_pay_ledger").update(patch).in("id", ids).select("id");
-  if (error) return { ok: false, error: error.message };
+  /*
+   * IN CHUNKS OF IN_FILTER_CHUNK. This was one `.in("id", ids)` over the whole
+   * selection, and the comment above said "up to three hundred", which stopped
+   * being a bound when the Pay screen stopped capping its list at 300: nothing
+   * limits a selection now but ticking each box. Past the measured cliff
+   * (bounded-read.ts) the press failed whole (the `.in()` survey of
+   * 2026-12-27, issue #1 8130607620, item 2).
+   *
+   * A piece that fails after earlier pieces went through leaves those stamped
+   * and the rest as they were. The answer says how many were stamped, and the
+   * audit records exactly those, so the money record never claims more or less
+   * than the database holds. The same shape as `closePartnerPeriod`.
+   */
+  let stamped = 0;
+  let failure: string | null = null;
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
+    const chunk = ids.slice(i, i + IN_FILTER_CHUNK);
+    const { data, error } = await db.from("eng_tech_pay_ledger").update(patch).in("id", chunk).select("id");
+    if (error || !Array.isArray(data)) {
+      failure = error?.message ?? "the write answered no rows, so it could not be told what was stamped";
+      break;
+    }
+    stamped += data.length;
+  }
 
-  await writeAudit({
-    actor,
-    action: "ledger.update",
-    entityType: "ledger",
-    entityId: ids[0],
-    summary: `Marked ${data?.length ?? 0} pay entr${(data?.length ?? 0) === 1 ? "y" : "ies"} ${status}`,
-    ...context,
-  });
-  return { ok: true, count: data?.length ?? 0 };
+  if (stamped > 0) {
+    await writeAudit({
+      actor,
+      action: "ledger.update",
+      entityType: "ledger",
+      entityId: ids[0],
+      summary: `Marked ${stamped} pay entr${stamped === 1 ? "y" : "ies"} ${status}${failure ? ` of ${ids.length} selected; the rest could not be` : ""}`,
+      ...context,
+    });
+  }
+  if (failure) {
+    return {
+      ok: false,
+      error:
+        stamped === 0
+          ? failure
+          : `${stamped} of ${ids.length} pay entries were marked ${status}, and the rest could not be: ${failure} Select the rest and press again.`,
+    };
+  }
+  return { ok: true, count: stamped };
 }
 
 /** An administrator setting a technician's base, which is what makes proximity work. */
@@ -3626,15 +3659,30 @@ export async function dayPackFor(
   const ids = files.map((f) => f.id as string);
   const visitByFile = new Map<string, string>();
   if (ids.length) {
-    const { data: calls, error: callError } = await db
-      .from("eng_contact_log")
-      .select("file_id, visit_at, created_at")
-      .in("file_id", ids)
-      .eq("outcome", "visit_time_set")
-      .order("created_at", { ascending: false })
-      .limit(1000);
-    if (callError || !calls) return { ok: false, error: `The visit times could not be read: ${callError?.message ?? "nothing came back"}` };
-    /* Newest first, so the first time seen for a file is the one in force. */
+    /*
+     * EVERY VISIT TIME, IN CHUNKS. This was one `.in("file_id", ids)` over up
+     * to 200 files, past the 150 the repository chose (the `.in()` survey of
+     * 2026-12-27, issue #1 8130607620, item 3), and it was capped at 1,000
+     * rows with nothing said, so a technician whose files carried more visit
+     * time entries than that could get a pack missing a visit. `readEveryIn`
+     * reads every row or fails whole, and a failure refuses the pack, as the
+     * comment above requires.
+     *
+     * Newest first within each chunk, and a file sits in exactly one chunk, so
+     * the first time seen for a file is still the one in force.
+     */
+    const read = await readEveryIn<{ file_id: string; visit_at: string | null; created_at: string }>(ids, (chunk, from, to) =>
+      db
+        .from("eng_contact_log")
+        .select("file_id, visit_at, created_at")
+        .in("file_id", chunk)
+        .eq("outcome", "visit_time_set")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    if (!read.ok) return { ok: false, error: `The visit times could not be read: ${read.error}` };
+    const calls = read.rows;
     for (const c of calls) {
       const fid = c.file_id as string;
       if (!visitByFile.has(fid) && c.visit_at) visitByFile.set(fid, c.visit_at as string);

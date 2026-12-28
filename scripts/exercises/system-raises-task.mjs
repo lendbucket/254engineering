@@ -114,9 +114,22 @@ try {
   console.log(`  STOP: ${err.message}`);
 } finally {
   if (raised.size) await db.from("eng_tasks").delete().in("id", [...raised]);
-  const { count } = await db.from("eng_tasks").select("id", { count: "exact", head: true }).in("id", [...raised]);
+  const { count, error: countError } = await db
+    .from("eng_tasks")
+    .select("id", { count: "exact", head: true })
+    .in("id", [...raised]);
   console.log("");
-  rec("teardown: no task this exercise raised is left", (count ?? 0) === 0, `${raised.size} raised, ${count ?? 0} left`);
+  /*
+   * A failed count is not zero left. Robert's ruling D1, 2026-12-27: until
+   * then the count was taken without its error and a failed read passed.
+   */
+  if (countError || typeof count !== "number")
+    rec(
+      "teardown: no task this exercise raised is left",
+      false,
+      `COULD NOT TELL, the count failed (${countError ? countError.message : "no count returned"}), so the teardown is not known to be clean`,
+    );
+  else rec("teardown: no task this exercise raised is left", count === 0, `${raised.size} raised, ${count} left`);
 }
 
 console.log(`\n${failures ? "FAIL" : "PASS"}: ${failures} failure(s).`);

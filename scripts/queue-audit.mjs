@@ -74,6 +74,14 @@ import { isFixtureIdentity } from "../src/lib/fixture-identity.ts";
 
 const out = [];
 const rec = (name, ok, note = "") => out.push({ name, ok, note });
+/*
+ * A FAILED READ IS COULD NOT TELL, NEVER A PASS. Robert's ruling D1,
+ * 2026-12-27. A check whose read failed has not measured its subject, so it
+ * lands here rather than in out, and the run cannot end in PASS while any is.
+ */
+const unmeasured = [];
+const notMeasured = (name, error) =>
+  unmeasured.push({ name, why: error?.message ?? String(error ?? "the read returned nothing") });
 
 console.log("");
 console.log("================ THE QUEUE, EXERCISED ================");
@@ -1401,12 +1409,12 @@ console.log("--- teardown");
     refusal ?? (removed === probeIds.length ? "" : `${probeIds.length - removed} left behind`),
   );
 
-  const { data: left } = await db.from("eng_jobs").select("id").in("id", probeIds.length ? probeIds : [-1]);
-  rec(
-    "and the database agrees they are gone",
-    (left ?? []).length === 0,
-    `${(left ?? []).length} still there`,
-  );
+  const { data: left, error: leftError } = await db
+    .from("eng_jobs")
+    .select("id")
+    .in("id", probeIds.length ? probeIds : [-1]);
+  if (leftError || !Array.isArray(left)) notMeasured("and the database agrees they are gone", leftError);
+  else rec("and the database agrees they are gone", left.length === 0, `${left.length} still there`);
 
   /*
    * =======================================================================
@@ -1446,14 +1454,23 @@ console.log("--- teardown");
    *
    * So the count is reported, and the outward reach is asserted.
    */
-  const { count: liveOutward } = await db
+  const { count: liveOutward, error: liveOutwardError } = await db
     .from("eng_jobs")
     .select("id", { count: "exact", head: true })
     .eq("effect_mode", "live")
     .in("kind", registeredKinds().filter((k) => handlerFor(k)?.reachesOutside === true))
     .in("status", ["pending", "running"]);
 
-  rec(
+  /*
+   * Until D1 this read took count without error, so a failed count read as
+   * zero and the check passed over a queue nobody had counted.
+   */
+  if (liveOutwardError || typeof liveOutward !== "number")
+    notMeasured(
+      "nothing on this queue that could reach outside is eligible for an audit's worker to claim",
+      liveOutwardError ?? "the count came back empty",
+    );
+  else rec(
     "nothing on this queue that could reach outside is eligible for an audit's worker to claim",
     (liveOutward ?? 0) === 0,
     (liveOutward ?? 0) === 0
@@ -1489,7 +1506,8 @@ console.log("--- teardown");
 console.log("");
 const failed = out.filter((r) => !r.ok);
 for (const r of failed) console.log(`  FAIL: ${r.name} (${r.note})`);
-if (failed.length === 0) {
+for (const u of unmeasured) console.log(`  COULD NOT TELL: ${u.name} (the read failed: ${u.why})`);
+if (failed.length === 0 && unmeasured.length === 0) {
   for (const r of out) console.log(`  PASS: ${r.name}${r.note ? ` (${r.note})` : ""}`);
 }
 console.log("");
@@ -1500,6 +1518,15 @@ if (failed.length) {
   console.log("Every email, every operator alert, every payment reconcile and every retention");
   console.log("sweep travels through this queue. A failure here is not a failure of one job.");
   process.exit(1);
+}
+
+if (unmeasured.length) {
+  console.log(
+    `COULD NOT TELL: ${unmeasured.length} check(s) were not measured because their read failed, so this is not a pass.`,
+  );
+  process.exitCode = COULD_NOT_TELL;
+  await new Promise((r) => setTimeout(r, 150));
+  process.exit(COULD_NOT_TELL);
 }
 
 console.log(`PASS: ${out.length} checks. All ${PROBES.length} kinds claimed, run and transitioned.`);

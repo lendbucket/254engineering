@@ -56,7 +56,7 @@ import { COULD_NOT_TELL } from "./reachable.mjs";
  * @param {string} o.label           The script, for the message.
  */
 export async function refuseIfOutwardWorkIsWaiting({ db, outwardKinds, label }) {
-  const { data: hazards } = await db
+  const { data: hazards, error } = await db
     .from("eng_jobs")
     .select("id, kind, run_after")
     .eq("effect_mode", "live")
@@ -65,7 +65,26 @@ export async function refuseIfOutwardWorkIsWaiting({ db, outwardKinds, label }) 
     .order("run_after", { ascending: true })
     .limit(20);
 
-  if ((hazards ?? []).length === 0) return { ok: true, checked: outwardKinds.length };
+  /*
+   * A FAILED READ IS NOT AN EMPTY QUEUE. Robert's ruling D1, 2026-12-27.
+   *
+   * Until then this read took `data` without `error`, so a read that failed
+   * left `hazards` null, null counted as zero waiting jobs, and the function
+   * answered ok: the worker ran over a queue nobody had looked at. That is the
+   * one answer this guard exists never to give. Not measured, so not drained.
+   */
+  if (error || !Array.isArray(hazards)) {
+    console.log("");
+    console.log(
+      `  REFUSED TO START (COULD NOT TELL): the read of waiting outward jobs failed, so ${label} cannot know whether running a worker here would send anything.`,
+    );
+    console.log(`    ${error ? error.message : "the read returned no rows array"}`);
+    console.log("");
+    console.log("  Nothing was enqueued and nothing was claimed.");
+    return refuseCouldNotTell();
+  }
+
+  if (hazards.length === 0) return { ok: true, checked: outwardKinds.length };
 
   console.log("");
   console.log(
@@ -83,6 +102,10 @@ export async function refuseIfOutwardWorkIsWaiting({ db, outwardKinds, label }) 
   console.log("  suppressed at creation now, so these are either older than that rule or");
   console.log("  they belong to somebody real, and which of the two is a decision.");
 
+  return refuseCouldNotTell();
+}
+
+async function refuseCouldNotTell() {
   /*
    * EXITED AFTER A TICK, NOT INSIDE ONE.
    *

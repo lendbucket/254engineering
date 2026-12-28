@@ -27,6 +27,7 @@
  */
 
 import { auditClient } from "./lib/db-target.mjs";
+import { COULD_NOT_TELL } from "./lib/reachable.mjs";
 import { readSource } from "./lib/read-source.mjs";
 import { migrationAssignmentWriters } from "./lib/assignment-writers.mjs";
 import { readdirSync, existsSync } from "node:fs";
@@ -35,6 +36,14 @@ import { exportFiles, EXPORT_LIMIT } from "../src/lib/ops-bulk-files.ts";
 
 const out = [];
 const rec = (name, ok, note = "") => out.push({ name, ok, note });
+/*
+ * A FAILED READ IS COULD NOT TELL, NEVER A PASS. Robert's ruling D1,
+ * 2026-12-27. A check whose read failed lands here, and the run cannot end in
+ * PASS while any is.
+ */
+const unmeasured = [];
+const notMeasured = (name, error) =>
+  unmeasured.push({ name, why: error?.message ?? String(error ?? "the read returned no rows array") });
 
 /* Comments stripped before anything is matched. A check that finds the word in
  * a sentence about the word is a check on wording. */
@@ -1218,12 +1227,14 @@ if (ids.length > 0) {
   if (made.length) {
     for (const id of made) await db.from("eng_file_events").delete().eq("file_id", id);
     await db.from("eng_files").delete().in("id", made);
-    const { data: left } = await db.from("eng_files").select("id").in("id", made);
-    rec(
-      "the files this comparison built were removed",
-      (left ?? []).length === 0,
-      (left ?? []).length ? `${left.length} left behind` : `${made.length} removed`,
-    );
+    const { data: left, error: leftError } = await db.from("eng_files").select("id").in("id", made);
+    if (leftError || !Array.isArray(left)) notMeasured("the files this comparison built were removed", leftError);
+    else
+      rec(
+        "the files this comparison built were removed",
+        left.length === 0,
+        left.length ? `${left.length} left behind` : `${made.length} removed`,
+      );
   }
 }
 
@@ -1232,7 +1243,8 @@ if (ids.length > 0) {
 console.log("");
 const failed = out.filter((r) => !r.ok);
 for (const r of failed) console.log(`  FAIL: ${r.name} (${r.note})`);
-if (failed.length === 0) {
+for (const u of unmeasured) console.log(`  COULD NOT TELL: ${u.name} (the read failed: ${u.why})`);
+if (failed.length === 0 && unmeasured.length === 0) {
   for (const r of out) console.log(`  PASS: ${r.name}${r.note ? ` (${r.note})` : ""}`);
 }
 console.log("");
@@ -1242,6 +1254,13 @@ if (failed.length) {
   console.log("");
   console.log("Every defect Phase 12 Section 2 found in an export was found by reading one.");
   process.exit(1);
+}
+
+if (unmeasured.length) {
+  console.log(
+    `COULD NOT TELL: ${unmeasured.length} check(s) were not measured because their read failed, so this is not a pass.`,
+  );
+  process.exit(COULD_NOT_TELL);
 }
 
 console.log(`PASS: ${out.length} checks. The export says what it is and what is in it.`);
