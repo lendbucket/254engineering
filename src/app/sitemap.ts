@@ -8,6 +8,7 @@ import { windstormPages } from "@/content/windstorm-program";
 import { proximityPages } from "@/content/structural-engineer";
 import { openPositions } from "@data/positions";
 import { insights } from "@/content/insights";
+import { PARTNER_AUDIENCES, PARTNER_HUB } from "@/content/partner-program";
 import { INSIGHT_SECTIONS, postsInSection } from "@/content/insight-sections";
 
 /**
@@ -94,6 +95,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     /* The roofer partner program and its application (Robert, 2026-11-05). The confirmation is noindex and absent. */
     entry("/roofing-partners", 0.8, "monthly"),
     entry("/roofing-partners/apply", 0.6, "monthly"),
+    /* The partner program's hub and its other readers' pages (Robert's add-on of 2026-12-28). */
+    entry(PARTNER_HUB.path, 0.8, "monthly"),
+    ...PARTNER_AUDIENCES.filter((a) => a.slug !== "roofers").map((a) => entry(a.path, 0.7, "monthly")),
     entry("/careers", 0.8, "monthly"),
     ...openPositions().map((p) => entry(`/careers/${p.slug}`, 0.7, "monthly")),
     entry("/insights", 0.8, "monthly"),

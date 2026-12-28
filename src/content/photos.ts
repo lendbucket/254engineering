@@ -63,6 +63,14 @@ export const sectionPhotos: Record<string, SurfacePhoto> = {
   careers: PHOTO.framing,
 };
 
+/** The partner program's pages (src/content/partner-program.ts). */
+export const partnerPhotos: Record<string, SurfacePhoto> = {
+  hub: PHOTO.pier,
+  realtors: PHOTO.framing,
+  "property-managers": PHOTO.road,
+  "builders-and-investors": PHOTO.roof,
+};
+
 /**
  * Service lines.
  *
