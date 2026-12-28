@@ -76,9 +76,11 @@ check("only the canonical host sends", ga.sendsFrom("254engineering.com", "254en
  * Three since 2026-11-13: Robert named the two conversions order_paid and phone_tap.
  * Eight since 2026-11-15: his /start add-on, item 10, adds the finder's step, the price shown,
  * and the callback, email-me and inquiry requests. Pinned as literals, so a ninth is two edits.
+ * Nine since 2026-12-28: a partner application sent, carrying the kind of partner only
+ * (Robert's add-on of 2026-12-28, plan 8160182249 B3).
  */
 check(
-  "the eight events are named as ruled",
+  "the nine events are named as ruled",
   JSON.stringify(ga.GA_EVENTS) ===
     JSON.stringify({
       orderStarted: "order_started",
@@ -89,7 +91,17 @@ check(
       callbackRequest: "callback_request",
       emailPriceRequest: "email_price_request",
       inquirySent: "inquiry_sent",
+      partnerApplication: "partner_application",
     }),
+);
+
+/* The partner application's event carries the kind of partner and nothing that names a person. */
+const partnerForm = readFileSync("src/components/forms/PartnerSignUpForm.tsx", "utf8");
+const partnerCall = partnerForm.match(/trackEvent\(GA_EVENTS\.partnerApplication[^)]*\)/g) ?? [];
+check(
+  "the partner application event fires once and carries only the kind of partner",
+  partnerCall.length === 1 && /\{ partner_type: values\.partnerType \}\)$/.test(partnerCall[0]),
+  partnerCall.join(" | ") || "no call found",
 );
 
 /* The component. */

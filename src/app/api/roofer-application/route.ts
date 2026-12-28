@@ -10,7 +10,7 @@ import { clientKey, takeSignUpAttempt } from "@/lib/ops-rate-limit";
 import { selfServiceSignUpClosedSentence, selfServiceSignUpOpen } from "@/lib/launch";
 import { takeRooferApplication } from "@/lib/ops-roofer-applications";
 import { PUBLIC_FORM_REFUSAL, takePublicFormAttempt } from "@/lib/public-form-limits";
-import { rooferFieldErrors, rooferSignUpSchema } from "@/lib/roofer-application";
+import { PARTNER_TYPE_LABEL, partnerSignUpSchema, rooferFieldErrors, rooferSignUpSchema, type RooferSignUpInput } from "@/lib/roofer-application";
 import { withSaveOutcome } from "@/lib/save-outcome";
 
 /**
@@ -57,11 +57,14 @@ async function handlePOST(request: Request) {
     return NextResponse.json({ ok: false, message: "Malformed request." }, { status: 400 });
   }
 
-  const parsed = rooferSignUpSchema.safeParse(payload);
+  /* A partner other than a roofer names its kind (0142); a roofer's sign up does not, and is parsed exactly as before. */
+  const kind = (payload as { partnerType?: unknown } | null)?.partnerType;
+  const parsed = kind !== undefined && kind !== "roofer" ? partnerSignUpSchema.safeParse(payload) : rooferSignUpSchema.safeParse(payload);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, errors: rooferFieldErrors(parsed.error) }, { status: 422 });
   }
-  const data = parsed.data;
+  /* Either sign up; a roofer's leaves the four partner answers unset (RooferSignUpInput). */
+  const data: RooferSignUpInput = parsed.data;
   /* The honeypot answers with success, as door 1 does: a bot told it failed learns. */
   if (data.website) return NextResponse.json({ ok: true, message: SENT });
 
@@ -124,18 +127,34 @@ async function handlePOST(request: Request) {
   after(async () => {
     if (link) {
       const welcome = await queueEmail(
-        rooferApplicationReceived({ ownerName: data.ownerName, email: address, link: setPasswordUrl(link.token), expiresIn: link.expiresIn }),
+        rooferApplicationReceived({
+          ownerName: data.ownerName,
+          email: address,
+          link: setPasswordUrl(link.token),
+          expiresIn: link.expiresIn,
+          otherKind: !!data.partnerType,
+        }),
       );
       await recordLinkEmailQueued(created.customerUserId, welcome);
     }
     const notice = await queueEmail(
       rooferApplicationNotice({
+        kindLabel: data.partnerType ? PARTNER_TYPE_LABEL[data.partnerType] : undefined,
         legalName: data.legalName,
         ownerName: data.ownerName,
         rows: [
           ["Owner", data.ownerName],
           ["Email", address],
           ["Phone", data.phone],
+          /* 0142: a partner other than a roofer says what it is and what it answered. */
+          ...(data.partnerType
+            ? ([
+                ["Kind of partner", PARTNER_TYPE_LABEL[data.partnerType]],
+                ["Cities", (data.cities ?? []).join(", ")],
+                ["License number", data.licenseNumber || "None given"],
+                ["Work needed", data.workNeeded ?? ""],
+              ] as [string, string][])
+            : []),
           ["Application", saved.ok ? "Written; the profile fills in as they finish it" : `NOT WRITTEN: ${saved.error}`],
         ],
         reviewUrl: saved.ok

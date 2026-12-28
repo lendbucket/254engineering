@@ -61,6 +61,12 @@ export const GA_EVENTS = {
   callbackRequest: "callback_request",
   emailPriceRequest: "email_price_request",
   inquirySent: "inquiry_sent",
+  /*
+   * A partner application sent (plan 8160182249 B3, Robert's add-on of
+   * 2026-12-28). It carries the kind of partner and nothing else: no name,
+   * email, phone, company, city or licence number.
+   */
+  partnerApplication: "partner_application",
 } as const;
 
 /**

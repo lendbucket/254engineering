@@ -93,7 +93,12 @@ export default async function AccountHomePage() {
             <h2 id="partner-status" className="border-b-2 border-[var(--color-ink)] pb-3 text-[17px] font-semibold text-[var(--color-ink)]">
               Your partner account
             </h2>
-            {partner.status === "received" ? (
+            {partner.status === "received" && partner.partnerType !== "roofer" ? (
+              /* 0142: a partner other than a roofer has no roofer profile to finish; a person reviews what it sent. */
+              <p className="mt-3 text-[16px] leading-[1.65] text-[var(--color-ink)]">
+                Your partner account is being reviewed. A person at the firm reads every application and may call you about it. Until then you can order at the published price.
+              </p>
+            ) : partner.status === "received" ? (
               <>
                 <p className="mt-3 text-[16px] leading-[1.65] font-semibold text-[var(--color-ink)]">
                   Your partner account is being reviewed. Finish your profile to speed it up.

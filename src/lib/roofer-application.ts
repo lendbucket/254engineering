@@ -30,6 +30,10 @@ import { z } from "zod";
 /* The choices and labels live in roofer-application-labels.ts, so a screen can draw the form without zod (2026-11-22). */
 import { ROOFER_SERVICES, ROOFER_SERVICE_LABEL, ROOFER_WORK_MIX, ROOFER_WORK_MIX_LABEL, ROOFER_MONTHLY_VOLUME, ROOFER_MONTHLY_VOLUME_LABEL, ROOFER_APPLICATION_STATUSES, CERTIFICATE_TYPES, CERTIFICATE_MAX_BYTES, ROOFER_DRAFT_KEY, ROOFER_SECTIONS, ROOFER_SECTION_LABEL } from "./roofer-application-labels";
 import type { RooferService, RooferWorkMix, RooferMonthlyVolume, RooferApplicationStatus, RooferSection } from "./roofer-application-labels";
+import { LICENSED_PARTNER_TYPES, PARTNER_TYPES, PARTNER_TYPE_LABEL } from "./roofer-application-labels";
+import type { PartnerType } from "./roofer-application-labels";
+export { LICENSED_PARTNER_TYPES, PARTNER_TYPES, PARTNER_TYPE_LABEL };
+export type { PartnerType };
 export { ROOFER_SERVICES, ROOFER_SERVICE_LABEL, ROOFER_WORK_MIX, ROOFER_WORK_MIX_LABEL, ROOFER_MONTHLY_VOLUME, ROOFER_MONTHLY_VOLUME_LABEL, ROOFER_APPLICATION_STATUSES, CERTIFICATE_TYPES, CERTIFICATE_MAX_BYTES, ROOFER_DRAFT_KEY, ROOFER_SECTIONS, ROOFER_SECTION_LABEL };
 export type { RooferService, RooferWorkMix, RooferMonthlyVolume, RooferApplicationStatus, RooferSection };
 
@@ -183,7 +187,39 @@ export const rooferSignUpSchema = z.object({
   landingPath: trimmed(300).optional(),
   referrer: trimmed(500).optional(),
 });
-export type RooferSignUpInput = z.infer<typeof rooferSignUpSchema>;
+export type RooferSignUpInput = z.infer<typeof rooferSignUpSchema> & {
+  /* Set only by a partner sign up (partnerSignUpSchema); a roofer's sign up leaves them unset. */
+  partnerType?: PartnerType;
+  cities?: string[];
+  licenseNumber?: string;
+  workNeeded?: string;
+};
+
+/*
+ * A PARTNER OTHER THAN A ROOFER (0142, plan 8160182249 B3). Robert's fields:
+ * name, company, phone, email, partner type, cities, licence number, and the
+ * work needed. The account opens the same way, door 1. Roofers keep their own
+ * sign up above, which is unchanged. A realtor's or a brokerage's licence
+ * number is required, because B4 checks it against TREC's public records.
+ */
+export const partnerSignUpSchema = rooferSignUpSchema
+  .extend({
+    partnerType: z.enum(PARTNER_TYPES.filter((t) => t !== "roofer") as [PartnerType, ...PartnerType[]], {
+      message: "Choose the kind of business you are.",
+    }),
+    cities: trimmed(600)
+      .min(1, { message: "Name the cities you work in." })
+      .transform((v) => v.split(",").map((c) => c.trim()).filter(Boolean))
+      .refine((list) => list.length >= 1 && list.length <= 40, { message: "Name between one and forty cities, separated by commas." }),
+    licenseNumber: trimmed(40).optional(),
+    workNeeded: required("the work your customers most often need", 2000),
+  })
+  .superRefine((v, ctx) => {
+    if (LICENSED_PARTNER_TYPES.includes(v.partnerType) && !v.licenseNumber) {
+      ctx.addIssue({ code: "custom", path: ["licenseNumber"], message: "Enter your Texas real estate license number." });
+    }
+  });
+export type PartnerSignUpInput = z.infer<typeof partnerSignUpSchema>;
 
 
 export const rooferWorkSchema = rooferApplicationSchema.pick({

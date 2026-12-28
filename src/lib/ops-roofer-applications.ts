@@ -8,6 +8,7 @@ import { DB_NOW } from "./db-now";
 import { createCustomerAccount } from "./account-creation";
 import { doorFor } from "./account-doors";
 import { safeFilename } from "./uploads";
+import type { PartnerType } from "./roofer-application-labels";
 import {
   CERTIFICATE_MAX_BYTES,
   CERTIFICATE_TYPES,
@@ -91,10 +92,15 @@ export type RooferApplicationRow = {
   decidedByName: string | null;
   decisionReason: string | null;
   accountId: string | null;
+  /* 0142: the kind of partner, and its four answers. A row from before 0142 reads roofer, its column default. */
+  partnerType: PartnerType;
+  cities: string[];
+  licenseNumber: string | null;
+  workNeeded: string | null;
 };
 
 const SELECT =
-  "id, created_at, legal_name, dba, owner_name, owner_title, email, phone, office_city, counties, years_in_business, crew_count, work_mix, roofs_per_year, services, monthly_volume, insurance_carrier, gl_per_occurrence, gl_aggregate, reference1_name, reference1_company, reference1_phone, reference2_name, reference2_company, reference2_phone, certificate_path, work_done_at, insurance_done_at, references_done_at, prospect_id, status, decided_at, decided_by, decision_reason, account_id, decider:eng_profiles!eng_roofer_applications_decided_by_fkey(display_name)";
+  "id, created_at, legal_name, dba, owner_name, owner_title, email, phone, office_city, counties, years_in_business, crew_count, work_mix, roofs_per_year, services, monthly_volume, insurance_carrier, gl_per_occurrence, gl_aggregate, reference1_name, reference1_company, reference1_phone, reference2_name, reference2_company, reference2_phone, certificate_path, work_done_at, insurance_done_at, references_done_at, prospect_id, status, decided_at, decided_by, decision_reason, account_id, partner_type, cities, license_number, work_needed, decider:eng_profiles!eng_roofer_applications_decided_by_fkey(display_name)";
 
 const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
@@ -138,6 +144,10 @@ function toRow(r: Record<string, unknown>): RooferApplicationRow {
     decidedByName: decider?.display_name ?? null,
     decisionReason: (r.decision_reason as string | null) ?? null,
     accountId: (r.account_id as string | null) ?? null,
+    partnerType: (r.partner_type as PartnerType | undefined) ?? "roofer",
+    cities: Array.isArray(r.cities) ? (r.cities as string[]) : [],
+    licenseNumber: strOrNull(r.license_number),
+    workNeeded: strOrNull(r.work_needed),
   };
 }
 
@@ -194,6 +204,11 @@ export async function takeRooferApplication(
       landing_path: input.landingPath ?? "",
       referrer: input.referrer ?? "",
       user_agent: context.userAgent ?? "",
+      /* 0142: the kind of partner and its four answers. A roofer's sign up sends none, and the function reads roofer. */
+      partner_type: input.partnerType ?? "roofer",
+      cities: input.cities ?? null,
+      license_number: input.licenseNumber ?? "",
+      work_needed: input.workNeeded ?? "",
     },
   });
 

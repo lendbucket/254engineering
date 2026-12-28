@@ -77,10 +77,8 @@ export const PARTNER_HUB = {
   lede: "The partner program is for Texas businesses whose customers keep needing an engineer: roofing companies first, then realtors and brokerages, property managers, lenders, builders and investors. A person at the firm approves every partner.",
 };
 
-const contactApply = {
-  href: "/contact",
-  label: "Talk to the firm about a partner account",
-};
+/* Each audience opens the partner application with its kind already chosen (B3, 2026-12-28). */
+const applyAs = (kind: string) => ({ href: `/partners/apply?type=${kind}`, label: "Apply for a partner account" });
 
 export const PARTNER_AUDIENCES: PartnerAudience[] = [
   {
@@ -144,7 +142,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
       "The cities and counties you work in.",
       "The kind of work your clients most often need from an engineer.",
     ],
-    apply: contactApply,
+    apply: applyAs("realtor"),
     photo: partnerPhotos.realtors,
   },
   {
@@ -192,7 +190,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
       "The cities and counties the portfolio sits in.",
       "The kind of work the properties most often need from an engineer.",
     ],
-    apply: contactApply,
+    apply: applyAs("property_manager"),
     photo: partnerPhotos["property-managers"],
   },
   {
@@ -240,7 +238,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
       "The cities and counties you build or buy in.",
       "The kind of work your projects most often need from an engineer.",
     ],
-    apply: contactApply,
+    apply: applyAs("builder"),
     photo: partnerPhotos["builders-and-investors"],
   },
 ];

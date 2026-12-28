@@ -98,6 +98,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     /* The partner program's hub and its other readers' pages (Robert's add-on of 2026-12-28). */
     entry(PARTNER_HUB.path, 0.8, "monthly"),
     ...PARTNER_AUDIENCES.filter((a) => a.slug !== "roofers").map((a) => entry(a.path, 0.7, "monthly")),
+    entry("/partners/apply", 0.6, "monthly"),
     entry("/careers", 0.8, "monthly"),
     ...openPositions().map((p) => entry(`/careers/${p.slug}`, 0.7, "monthly")),
     entry("/insights", 0.8, "monthly"),

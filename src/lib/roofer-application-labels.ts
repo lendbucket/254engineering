@@ -55,3 +55,23 @@ export const ROOFER_SECTION_LABEL: Record<RooferSection, string> = {
   insurance: "Insurance",
   references: "Two references",
 };
+
+/*
+ * THE KINDS OF PARTNER (0142). Robert's add-on of 2026-12-28: roofers first,
+ * then realtors, brokerages, property managers, lenders, builders and
+ * investors. The database check eng_roofer_applications_partner_type_known
+ * holds the same seven words.
+ */
+export const PARTNER_TYPES = ["roofer", "realtor", "brokerage", "property_manager", "lender", "builder", "investor"] as const;
+export type PartnerType = (typeof PARTNER_TYPES)[number];
+export const PARTNER_TYPE_LABEL: Record<PartnerType, string> = {
+  roofer: "Roofing company",
+  realtor: "Realtor",
+  brokerage: "Brokerage",
+  property_manager: "Property manager",
+  lender: "Lender",
+  builder: "Builder",
+  investor: "Real estate investor",
+};
+/** The kinds whose application names a Texas real estate licence. */
+export const LICENSED_PARTNER_TYPES: readonly PartnerType[] = ["realtor", "brokerage"];

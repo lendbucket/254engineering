@@ -74,6 +74,14 @@ const AFTER_0123 = [
   "0140_a_franchisee_waits_fourteen_full_days_after_the_fdd.sql",
   /* Franchise invoices (Robert's add-on of 2026-11-29, item 2): three eng_franchisees columns and eng_franchise_invoices; it names no eng_prospects, read by grep (0 matches). */
   "0141_a_franchisee_is_invoiced_what_its_statement_says.sql",
+  /*
+   * A partner application names its kind (Robert's word for development, 2026-12-28). It
+   * alters no eng_prospects column; it replaces eng_take_roofer_application, whose insert
+   * now writes prospect_type and vertical as one value, v_vertical, mapped to roofer,
+   * real_estate, lender or other: four of the eight, so both checks hold and the kind
+   * still equals the vertical, which is section A's invariant. Read from the file.
+   */
+  "0142_a_partner_application_names_its_kind.sql",
 ];
 const following = at >= 0 ? files.slice(at + 1) : [];
 check(

@@ -2113,11 +2113,19 @@ export function inquiryNotification(input: {
  * NONE OF THEM OFFERS A FEE, A COMMISSION, A REBATE OR A CREDIT for sending
  * work, 22 TAC 137.63(c)(4), and none gives the roofer a mark to use.
  */
-export function rooferApplicationReceived(input: { ownerName: string; email: string; link: string; expiresIn: string }): RenderedEmail {
+export function rooferApplicationReceived(input: {
+  ownerName: string;
+  email: string;
+  link: string;
+  expiresIn: string;
+  /* 0142: set for a partner other than a roofer, whose account has no roofer profile to finish. */
+  otherKind?: boolean;
+}): RenderedEmail {
+  const other = input.otherKind === true;
   return compose(
     "roofer.received",
     "human",
-    `Your roofing partner account with ${firmName()}`,
+    other ? `Your partner account with ${firmName()}` : `Your roofing partner account with ${firmName()}`,
     {
       preheader: `Your partner account is open. The link sets your password and lasts ${input.expiresIn}.`,
       signed: true,
@@ -2129,10 +2137,17 @@ export function rooferApplicationReceived(input: { ownerName: string; email: str
        */
       blocks: [
         { kind: "p", text: `Hi ${firstName(input.ownerName)},` },
-        { kind: "p", text: "Your roofing partner account is open. The button below sets your password; then sign in with it." },
         {
           kind: "p",
-          text: "Your account is being reviewed. A person at the firm approves every partner, which is what keeps the program selective. Finishing your profile, your work, your insurance and two references speeds the review up.",
+          text: other
+            ? "Your partner account is open. The button below sets your password; then sign in with it."
+            : "Your roofing partner account is open. The button below sets your password; then sign in with it.",
+        },
+        {
+          kind: "p",
+          text: other
+            ? "Your account is being reviewed. A person at the firm approves every partner, which is what keeps the program selective, and may call you about what you told the firm."
+            : "Your account is being reviewed. A person at the firm approves every partner, which is what keeps the program selective. Finishing your profile, your work, your insurance and two references speeds the review up.",
         },
         {
           kind: "note",
@@ -2150,18 +2165,23 @@ export function rooferApplicationNotice(input: {
   ownerName: string;
   rows: Line[];
   reviewUrl: string;
+  /* 0142: the kind of partner in words, for a partner other than a roofer. */
+  kindLabel?: string;
 }): RenderedEmail {
+  const what = input.kindLabel ? `partner account (${input.kindLabel.toLowerCase()})` : "roofing partner account";
   return compose(
     "roofer.notice",
     "operator",
-    `Roofing partner account to review: ${input.legalName}`,
+    input.kindLabel ? `Partner account to review: ${input.legalName}` : `Roofing partner account to review: ${input.legalName}`,
     {
-      preheader: `${input.legalName} opened a roofing partner account. It waits for a decision.`,
+      preheader: `${input.legalName} opened a ${what}. It waits for a decision.`,
       button: { label: "Review the account", url: input.reviewUrl },
       blocks: [
         {
           kind: "p",
-          text: `${input.ownerName} opened a roofing partner account for ${input.legalName}. It waits on the review screen for a decision; the profile fills in as they finish it.`,
+          text: input.kindLabel
+            ? `${input.ownerName} opened a ${what} for ${input.legalName}. It waits on the review screen for a decision.`
+            : `${input.ownerName} opened a roofing partner account for ${input.legalName}. It waits on the review screen for a decision; the profile fills in as they finish it.`,
         },
         { kind: "details", title: "What they gave", rows: rows(input.rows) },
       ],
