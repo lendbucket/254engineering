@@ -1,6 +1,7 @@
 # Outside proof: where the firm appears outside its own site
 
-Robert's add-on of 2026-12-28 (issue #1, the add-on table 8167192418, item 7).
+Robert's add-on of 2026-12-28 (issue #1, the add-on table 8167192418, item 7),
+and rows 10 to 15 from his digest add-on the same day (item 4, the digest's U10).
 AI tools quote a firm's own page for its own facts and take verdicts from
 third-party pages, so this is the list of third-party places a buyer or a model
 might check.
@@ -28,6 +29,12 @@ the day it is written; re-read the source before quoting it.
 | 7 | SAM.gov entity registration | Not checked | The public search needs JavaScript. For Robert. |
 | 8 | Texas CMBL and HUB directory | Not checked | `https://mycpa.cpa.state.tx.us/tpasscmblsearch/` needs a submitted search, which was not done. For Robert. |
 | 9 | TDI list of engineers appointed for windstorm inspections | Not checked | The TDI windstorm application returned a server error on 2026-12-28. For Robert. |
+| 10 | Apple Business Connect (Apple Maps) | Not checked | Apple Maps results need a browser and a listing's owner view needs a sign-in. For Robert. |
+| 11 | Bing Places | See row 3 | The same listing as row 3, named again in the digest's U10. |
+| 12 | Data Axle (business listings supplier) | Not checked | No public search of its database. For Robert. |
+| 13 | Brave Search | **Indexed** (no submission recorded) | `https://search.brave.com/search?q=254engineering.com`, read 2026-12-28: the results linked five of the site's pages, among them `/san-antonio`, `/services/structural-letters` and `/insights/texas-engineering-firm-registration`. That shows Brave has crawled the site. It does not show that anybody submitted it, and says nothing about a business listing. |
+| 14 | ChatGPT Business Hub (OpenAI, beta) | Not checked | Claiming and verifying needs a sign-in. For Robert. |
+| 15 | Google search profile (the business panel in Google results) | Not checked | Google results need a browser; the panel follows the Business Profile in row 2. For Robert. |
 
 ## What changes a status
 
