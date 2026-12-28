@@ -153,7 +153,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
     label: "Property managers",
     title: "Engineering Partner for Property Managers | 254 Engineering",
     description:
-      "Texas property managers: one engineering firm for the roof, foundation and structural questions across every property you manage, in one list. Learn more.",
+      "Texas property managers: one engineering firm for the roof, foundation and structural questions across every property you manage, in one list. See how it works.",
     eyebrow: "Property managers",
     h1: "One engineering firm across every property you manage",
     lede: "A crack in a wall at one address, a roof after a storm at another, a repair scope an owner wants checked at a third. A partner account puts each of those with one firm and keeps every property's documents in the same place, for as long as you manage it.",

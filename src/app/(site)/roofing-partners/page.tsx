@@ -235,7 +235,19 @@ export default function RoofingPartnersPage() {
               <Link href="/partners" className="font-semibold text-slate underline">
                 partner program
               </Link>{" "}
-              page covers realtors, property managers, builders and investors.
+              covers the other kinds of partner:{" "}
+              <Link href="/partners/realtors" className="font-semibold text-slate underline">
+                realtors and brokerages
+              </Link>
+              ,{" "}
+              <Link href="/partners/property-managers" className="font-semibold text-slate underline">
+                property managers
+              </Link>
+              , and{" "}
+              <Link href="/partners/builders-and-investors" className="font-semibold text-slate underline">
+                builders and investors
+              </Link>
+              .
             </Callout>
           </div>
         </div>
