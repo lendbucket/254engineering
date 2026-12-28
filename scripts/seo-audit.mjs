@@ -850,6 +850,78 @@ if (schemaEmailsSeen === 0) {
   }
 }
 
+/*
+ * ==========================================================================
+ * EVERY SERVICE PAGE STATES ITS PRICE, THE REGISTRATION AND THE PHONE IN THE
+ * HTML THE SERVER SENDS. Robert's add-on of 2026-12-28, item 1.
+ * ==========================================================================
+ *
+ * The pages are read with a plain fetch, which runs no JavaScript, so what is
+ * checked is what a crawler or an AI tool that does not render receives. The
+ * text is the HTML with scripts, styles and tags removed: a price that exists
+ * only inside JSON-LD or an attribute does not count.
+ *
+ * The expectations are DECLARATIONS, never the page's own derivers: the price
+ * from the catalogue's stated price per deliverable (price-book-audit pins
+ * those against literals), the registration from the register in
+ * src/config/credentials.ts, and the phone from the page's own tel: link,
+ * which must also appear as visible digits. A line with no stated price on any
+ * deliverable is a quoted line by ruling and is named, not failed.
+ */
+{
+  const { verifiedFirmRegistrations } = await import("../src/config/credentials.ts");
+  const { deliverablesFor, statedPriceCents } = await import("../data/catalog.ts");
+  const reg = verifiedFirmRegistrations[0];
+  const expectedRegistration = reg ? `${reg.issuedTo}, TBPELS Firm ${reg.number}` : null;
+  const serviceRoutes = routes.filter((r) => /^\/services\/[a-z0-9-]+$/.test(r));
+  const textOf = (html) =>
+    html
+      .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&#x27;|&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&nbsp;|&#160;/g, " ")
+      .replace(/\s+/g, " ");
+  const dollars = (cents) => {
+    const whole = Math.floor(cents / 100).toLocaleString("en-US");
+    return cents % 100 === 0 ? `$${whole}` : `$${whole}.${String(cents % 100).padStart(2, "0")}`;
+  };
+  const before = problems.length;
+  const quoted = [];
+  if (!expectedRegistration) problems.push("service facts: the register in src/config/credentials.ts holds no firm registration to expect");
+  if (serviceRoutes.length < 8) problems.push(`service facts: the sitemap listed ${serviceRoutes.length} service page(s), below the 8 lines the catalogue declares: a check over too little`);
+  for (const route of serviceRoutes) {
+    const html = pageHtml.get(route)?.html ?? "";
+    const text = textOf(html);
+    const slug = route.slice("/services/".length);
+    if (expectedRegistration && !text.includes(expectedRegistration)) problems.push(`${route}: the registration line "${expectedRegistration}" is not in the server-rendered text`);
+    const tel = html.match(/href="tel:\+1(\d{10})"/);
+    if (!tel) {
+      problems.push(`${route}: no tel: link in the server-rendered HTML`);
+    } else {
+      const d = tel[1];
+      const visible = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+      if (!text.includes(visible)) problems.push(`${route}: the phone ${visible} from its tel: link is not in the visible text`);
+    }
+    const prices = deliverablesFor(slug).map(statedPriceCents).filter((c) => typeof c === "number");
+    if (prices.length === 0) {
+      quoted.push(slug);
+      continue;
+    }
+    const shown = prices.filter((c) => new RegExp(`\\${dollars(c)}(?![0-9,])`).test(text));
+    if (shown.length === 0) problems.push(`${route}: none of its stated prices (${prices.map(dollars).join(", ")}) is in the server-rendered text`);
+  }
+  if (problems.length === before) {
+    console.log(
+      `PASS: all ${serviceRoutes.length} service pages carry a stated price, "${expectedRegistration}" and the phone as text in the HTML the server sends` +
+        (quoted.length ? `; quoted by ruling, no price expected: ${quoted.join(", ")}` : "") +
+        ".",
+    );
+  }
+}
+
 problems.push(...duplicateProblems(titles, descriptions));
 
 console.log("=== METADATA BUDGET ===");
