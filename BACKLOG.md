@@ -1551,6 +1551,45 @@ job two; `docs/master-undone-2026-11-19.md` rows N4, N5, N15):
     section red.
   - **Still owed:** the rest of the 69 outside money and customer paths, which
     were not each read today.
+- **The rest of the survey, re-run and read on main `15b5e12`, 2026-12-27**
+  (Robert's add-on of that day; report on issue #1, 8130607620). Counted the
+  same way: 175 `.in("` lines in `src`, less 67 that name a chunk, less 60
+  whose list is a literal or a status, role, kind, event, action, state or
+  stage column, leaves **48**. Five of them were read and left on 2026-11-24;
+  the other 43 were each read. It is a count from one derivation, a script,
+  so it is a claim rather than a census.
+  - **Three found, built on `fix/in-filter-chunks` at `d14682e`, not merged**
+    (proposal A): the CRM import review's candidate companies
+    (`crm-imports.ts` `runRows`, a silent cut at 200 ids); the technician pay
+    button (`setLedgerStatus`, one `.in()` over every ticked row, a money
+    write that failed whole past the cliff); and the reads past the 150 the
+    repository chose (`crm-pipeline.ts` `ownersOf`, `applyAssignments` and
+    the sales list's two reads beside them, in chunks of 200; `dayPackFor`'s
+    visit times, up to 200 files and capped at 1,000 rows with nothing said).
+    Proof `a-long-selection-is-read-and-stamped-whole-in-chunks.mjs`.
+  - **Found beside them and not changed:** `dayPackFor` reads the
+    technician's own files with `.limit(200)`, so a technician with more than
+    200 active files would get a pack missing some. Owed a ruling.
+  - **Read and left, bounded by construction** (a handful per file or
+    person): the certification page's templates, `readVerification` and
+    `fileRelated` (at most 2 each), `mergeInto` (2), a file's sealed letters,
+    passes, orders, deciding engineers and open reviews, one technician's
+    offers on a line, one engineer's addenda (at most 50), a rep's
+    territories. **Bounded by a page:** the inquiries page, partner referrals
+    (`REFERRAL_PAGE`), the conversation list, record search (`SEARCH_LIMIT`).
+    **Retention's rollup days** (`ops-retention.ts`): one short date per day
+    in the purge window, at the cliff only past about 800 days of backlog.
+  - **Owed when the staff roster passes about 100:** the reads of every
+    technician or rep in one `.in()`, which are dispatch's `candidateTechs`,
+    `techRoster`, the credential reads, `trainingAwaitingEngineer`, the
+    territory holders and the reports' name lookup. Production has one active
+    technician today.
+  - **Errors discarded on the way**, recorded for the discarded-errors survey
+    (L1406) rather than here: the sessions read in `creditUncreditedReviews`,
+    `markRead`, the partner asset versions, the partner portal's entries for a
+    page of referrals, the dispute screen's touches and partner names, and the
+    verifier names on a technician's credentials. Each reads a failure as an
+    empty list.
 
 ## APPLIED: 0075, A PAYMENT EVENT IS APPLIED ONCE
 
