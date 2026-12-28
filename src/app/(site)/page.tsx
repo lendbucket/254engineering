@@ -188,7 +188,11 @@ export default function HomePage() {
               WPI-8 and WPI-8E certificates are required for windstorm insurance in the {FIRST_TIER_COUNT}{" "}
               first tier coastal counties of Texas, and the inspection behind one has to be performed
               by a licensed engineer. Coastal windstorm work is a core practice area the firm is
-              being built around.
+              being built around. The firm&apos;s guide to{" "}
+              <Link href="/windstorm" className="underline underline-offset-4">
+                the Texas windstorm inspection program
+              </Link>{" "}
+              sets out each step, from the catastrophe area to TWIA coverage.
             </p>
             <Link
               href="/services/windstorm-wpi-8"

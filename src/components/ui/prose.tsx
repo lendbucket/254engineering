@@ -55,6 +55,14 @@ export function proseNodes(text: string): ReactNode[] {
   return nodes;
 }
 
+/**
+ * The same string as plain words, for a surface that is not HTML: the anchor
+ * text stays and the path goes, so llms-full.txt never prints a token.
+ */
+export function proseText(text: string): string {
+  return text.replace(LINK, "$1");
+}
+
 export function ProseParagraph({
   text,
   className = "",

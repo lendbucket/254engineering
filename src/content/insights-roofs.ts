@@ -676,7 +676,7 @@ export const roofInsights: Insight[] = [
       {
         kind: "p",
         text: [
-          "Inside the catastrophe area a re-roof also needs the windstorm paperwork, which is covered step by step in [windstorm inspector rules for roofers](/insights/windstorm-inspection-for-roofers). A roof certification does not replace that certificate, as [roof certification versus WPI-8](/insights/roof-certification-vs-wpi-8) explains.",
+          "Inside the catastrophe area [a re-roof also needs the windstorm paperwork](/windstorm/re-roofs-and-repairs), which is covered step by step in [windstorm inspector rules for roofers](/insights/windstorm-inspection-for-roofers). A roof certification does not replace that certificate, as [roof certification versus WPI-8](/insights/roof-certification-vs-wpi-8) explains.",
           windstormAppointmentStatement(),
         ].join(" "),
       },
