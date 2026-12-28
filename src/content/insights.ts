@@ -938,7 +938,7 @@ const BUYER_SRC = {
   },
   hudMl0916: {
     label: "HUD Mortgagee Letter 2009-16, Manufactured Housing Policy Guidance, May 21, 2009",
-    url: "https://www.hud.gov/sites/documents/09-16ml.pdf",
+    url: "https://www.hud.gov/sites/default/files/documents/09-16ml.pdf",
   },
   tdhcaSol: {
     label: "Texas Department of Housing and Community Affairs, Manufactured Housing Division, Frequently Asked Questions: Statement of Ownership",
