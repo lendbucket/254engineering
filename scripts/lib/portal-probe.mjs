@@ -1027,31 +1027,45 @@ export async function destroyCustomerProbes(label = "audit", options = {}) {
    * that is what it swept.
    */
   const counts = {};
+  /*
+   * A COUNT THAT COULD NOT BE READ IS NOT ZERO. Robert's ruling D1, 2026-12-27.
+   * Until then every read below took data without error, so a failed read
+   * counted as nothing left and the teardown reported clean over rows nobody
+   * had looked at. Each failure is named here and the result is not ok.
+   */
+  const unread = [];
+  const counted = (table, data, error) => {
+    if (error || !Array.isArray(data)) {
+      unread.push(`${table}: ${error ? error.message : "the read returned no rows array"}`);
+      return null;
+    }
+    return data.length;
+  };
   if (scope === "domain") {
     for (const [table, column] of [
       ["eng_customer_users", "email"],
       ["eng_clients", "email"],
     ]) {
-      const { data } = await d
+      const { data, error } = await d
         .from(table)
         .select("id")
         .like(column, `%@${PROBE_DOMAIN}`)
         .not(column, "like", `${SEED_MARK}%`);
-      counts[table] = (data ?? []).length;
+      counts[table] = counted(table, data, error);
     }
-    const { data: acctLeft } = await d
+    const { data: acctLeft, error: acctError } = await d
       .from("eng_customer_accounts")
       .select("id, eng_clients!inner(email)")
       .like("eng_clients.email", `%@${PROBE_DOMAIN}`);
-    counts.eng_customer_accounts = (acctLeft ?? []).length;
+    counts.eng_customer_accounts = counted("eng_customer_accounts", acctLeft, acctError);
   } else {
     /* Anything that can still sign in, which is the half that matters most. */
-    const { data: usersLeft } = await d
+    const { data: usersLeft, error: usersError } = await d
       .from("eng_customer_users")
       .select("id")
       .like("email", `%@${PROBE_DOMAIN}`)
       .not("email", "like", `${SEED_MARK}%`);
-    counts.eng_customer_users = (usersLeft ?? []).length;
+    counts.eng_customer_users = counted("eng_customer_users", usersLeft, usersError);
 
     /* And the rows THIS RUN made, asked for by id rather than by address. */
     const mineClients = [...clientIds];
@@ -1059,12 +1073,12 @@ export async function destroyCustomerProbes(label = "audit", options = {}) {
     counts.eng_clients = 0;
     counts.eng_customer_accounts = 0;
     if (mineClients.length) {
-      const { data } = await d.from("eng_clients").select("id").in("id", mineClients);
-      counts.eng_clients = (data ?? []).length;
+      const { data, error } = await d.from("eng_clients").select("id").in("id", mineClients);
+      counts.eng_clients = counted("eng_clients", data, error);
     }
     if (mineAccounts.length) {
-      const { data } = await d.from("eng_customer_accounts").select("id").in("id", mineAccounts);
-      counts.eng_customer_accounts = (data ?? []).length;
+      const { data, error } = await d.from("eng_customer_accounts").select("id").in("id", mineAccounts);
+      counts.eng_customer_accounts = counted("eng_customer_accounts", data, error);
     }
   }
 
@@ -1096,16 +1110,19 @@ export async function destroyCustomerProbes(label = "audit", options = {}) {
   const left = counts.eng_customer_users;
 
   return {
-    ok: left === 0 && errors.length === 0,
+    ok: left === 0 && errors.length === 0 && unread.length === 0,
     left,
     scope,
     counts,
     errors,
+    /** Counts that could not be read, so this teardown is not known to be clean. */
+    unread,
     /** Per run, as the operator asked: what could not be removed, and why. */
     kept,
     keptCount: kept.length,
-    note:
-      left === 0 && errors.length === 0
+    note: unread.length
+      ? `COULD NOT TELL whether teardown is clean: ${unread.length} count(s) could not be read: ${unread.join(" | ")}`
+      : left === 0 && errors.length === 0
         ? `nothing that can sign in remains (scope ${scope})${kept.length ? `; ${kept.length} row(s) kept by design: ${kept.join(" | ")}` : ""}`
         : `${counts.eng_customer_users} customer user(s) can still sign in${errors.length ? `; ${errors.length} unexpected delete failure(s): ${errors.slice(0, 3).join(" | ")}` : ""}`,
   };

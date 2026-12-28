@@ -1371,10 +1371,20 @@ console.error("");
  * a document carrying sealing facts, the run fails here and says why.
  */
 async function refuseAnySeal() {
-  const { data: files } = await db
+  const { data: files, error: filesError } = await db
     .from("eng_files")
     .select("id, file_number, status, sealed_at")
     .like("file_number", "254-DEMO-%");
+  /*
+   * A FAILED READ IS NOT "NO SEALS". Robert's ruling D1, 2026-12-27. Until
+   * then both reads here dropped their error, and a failed read printed
+   * "seals: none ... As required" about documents nobody had read.
+   */
+  if (filesError || !Array.isArray(files)) {
+    throw new Error(
+      `COULD NOT TELL whether anything seeded is sealed: the read of seeded files failed (${filesError ? filesError.message : "no rows array"}).`,
+    );
+  }
 
   const sealedFiles = (files ?? []).filter((f) => f.status === "sealed" || f.sealed_at);
   if (sealedFiles.length) {
@@ -1387,10 +1397,15 @@ async function refuseAnySeal() {
 
   const ids = (files ?? []).map((f) => f.id);
   if (ids.length) {
-    const { data: docs } = await db
+    const { data: docs, error: docsError } = await db
       .from("eng_documents")
       .select("id, title, sealed_at, sealed_by, seal_tier")
       .in("file_id", ids);
+    if (docsError || !Array.isArray(docs)) {
+      throw new Error(
+        `COULD NOT TELL whether any seeded document carries sealing facts: the read failed (${docsError ? docsError.message : "no rows array"}).`,
+      );
+    }
     const sealedDocs = (docs ?? []).filter((d) => d.sealed_at || d.sealed_by || d.seal_tier);
     if (sealedDocs.length) {
       throw new Error(

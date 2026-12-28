@@ -122,8 +122,14 @@ export class ProbeLedger {
 
       await this.db.from(table).delete().in("id", ids);
 
-      const { data } = await this.db.from(table).select("id").in("id", ids);
-      if ((data ?? []).length > 0) left.push(`${table}: ${(data ?? []).length}`);
+      /*
+       * A failed read back is not an empty table. Robert's ruling D1,
+       * 2026-12-27: until then a failed read counted as nothing left.
+       */
+      const { data, error } = await this.db.from(table).select("id").in("id", ids);
+      if (error || !Array.isArray(data))
+        left.push(`${table}: COULD NOT TELL, the read back failed (${error ? error.message : "no rows array"})`);
+      else if (data.length > 0) left.push(`${table}: ${data.length}`);
     }
 
     this.rows.clear();
@@ -151,11 +157,20 @@ export async function sweepLegacyResidue(label = "reset") {
   if (!db) return { ok: false, note: "no client" };
 
   const removed = {};
+  /*
+   * READS THAT FAILED, NAMED. Robert's ruling D1, 2026-12-27. Until then every
+   * read in this sweep took data without error, so a failed read of the touch
+   * log made every partner look removable and a failed read back looked like a
+   * clean sweep. A sweep that could not look is not ok.
+   */
+  const unread = [];
 
-  const { data: files } = await db
+  const { data: files, error: filesError } = await db
     .from("eng_files")
     .select("id, file_number, property_address")
     .not("property_address", "is", null);
+  if (filesError || !Array.isArray(files))
+    unread.push(`eng_files: ${filesError ? filesError.message : "no rows array"}`);
 
   const probeFiles = (files ?? []).filter((f) => /^\d{10,}/.test(String(f.property_address)));
   const ids = probeFiles.map((f) => f.id);
@@ -199,11 +214,13 @@ export async function sweepLegacyResidue(label = "reset") {
    * a probe partner with earnings is something a person has to look at rather
    * than something a sweep should force through.
    */
-  const { data: probePartners } = await db
+  const { data: probePartners, error: probePartnersError } = await db
     .from("eng_partners")
     .select("id")
     .eq("organisation", "ZZ probe, safe to ignore")
     .like("contact_email", "%@example.com");
+  if (probePartnersError || !Array.isArray(probePartners))
+    unread.push(`eng_partners: ${probePartnersError ? probePartnersError.message : "no rows array"}`);
 
   const partnerIds = (probePartners ?? []).map((p) => p.id);
 
@@ -231,13 +248,19 @@ export async function sweepLegacyResidue(label = "reset") {
   let untouchable = 0;
 
   if (partnerIds.length) {
-    const { data: touched } = await db
+    const { data: touched, error: touchedError } = await db
       .from("eng_partner_touches")
       .select("partner_id")
       .in("partner_id", partnerIds);
-    const hasTouch = new Set((touched ?? []).map((t) => t.partner_id));
-    removable = partnerIds.filter((id) => !hasTouch.has(id));
-    untouchable = partnerIds.length - removable.length;
+    if (touchedError || !Array.isArray(touched)) {
+      unread.push(`eng_partner_touches: ${touchedError ? touchedError.message : "no rows array"}`);
+      /* Not knowing which partners carry evidence, remove none of them. */
+      untouchable = partnerIds.length;
+    } else {
+      const hasTouch = new Set(touched.map((t) => t.partner_id));
+      removable = partnerIds.filter((id) => !hasTouch.has(id));
+      untouchable = partnerIds.length - removable.length;
+    }
   }
 
   if (removable.length) {
@@ -256,7 +279,9 @@ export async function sweepLegacyResidue(label = "reset") {
   }
   removed.partnersKeptForEvidence = untouchable;
 
-  const { data: still } = await db.from("eng_files").select("property_address");
+  const { data: still, error: stillError } = await db.from("eng_files").select("property_address");
+  if (stillError || !Array.isArray(still))
+    unread.push(`eng_files: ${stillError ? stillError.message : "no rows array"}`);
   const remaining = (still ?? []).filter((f) => /^\d{10,}/.test(String(f.property_address ?? "")));
 
   /*
@@ -264,11 +289,13 @@ export async function sweepLegacyResidue(label = "reset") {
    * own touch log is not a failed sweep, and reporting it as one would train
    * whoever runs this to ignore the line.
    */
-  const { data: partnersLeft } = await db
+  const { data: partnersLeft, error: partnersLeftError } = await db
     .from("eng_partners")
     .select("id")
     .eq("organisation", "ZZ probe, safe to ignore")
     .in("id", removable.length ? removable : ["00000000-0000-4000-8000-000000000000"]);
+  if (partnersLeftError || !Array.isArray(partnersLeft))
+    unread.push(`eng_partners: ${partnersLeftError ? partnersLeftError.message : "no rows array"}`);
 
   const stragglers = [
     remaining.length ? `${remaining.length} probe file(s)` : "",
@@ -276,9 +303,12 @@ export async function sweepLegacyResidue(label = "reset") {
   ].filter(Boolean);
 
   return {
-    ok: stragglers.length === 0,
+    ok: stragglers.length === 0 && unread.length === 0,
     removed,
-    note: stragglers.length
+    unread,
+    note: unread.length
+      ? `COULD NOT TELL whether the sweep is clean: ${unread.length} read(s) failed: ${unread.join(" | ")}`
+      : stragglers.length
       ? `${stragglers.join(" and ")} still present`
       : untouchable
         ? `${untouchable} probe partner(s) kept, held by the touch log, which refuses deletion by design`
