@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { can, type Actor } from "./ops-authz";
 import { writeAuditOrRefuse } from "./ops-audit";
-import { readEvery } from "./bounded-read";
+import { readEvery, readEveryIn } from "./bounded-read";
 import { DB_NOW } from "./db-now";
 import { todayInFirmCalendar } from "./firm-calendar";
 import { normalizeName, normalizePhone, prospectTypeForVertical, territoryFor, type CrmSource, type CrmVertical } from "./crm-rules";
@@ -696,9 +696,20 @@ export async function runRows(
   const rows = (data ?? []).map((r) => ({ ...toStored(r as Record<string, unknown>), resolution: ((r as Record<string, unknown>).resolution as string | null) ?? null, candidates: [] as RunRow["candidates"] }));
   const ids = [...new Set(rows.flatMap((r) => [...r.candidateIds, ...(r.prospectId ? [r.prospectId] : [])]))];
   if (ids.length) {
-    const { data: companies, error: companyError } = await db.from("eng_prospects").select("id, company, phone, county").in("id", ids.slice(0, 200));
-    if (companyError) return refuse(`The companies these rows name could not be read: ${companyError.message}`);
-    const byId = new Map((companies ?? []).map((c) => [String(c.id), { id: String(c.id), company: String(c.company), phone: (c.phone as string | null) ?? null, county: (c.county as string | null) ?? null }]));
+    /*
+     * EVERY CANDIDATE, IN CHUNKS. This read was `.in("id", ids.slice(0, 200))`,
+     * so past 200 distinct companies on one page of rows the later rows showed
+     * no candidates and nothing said a list had been cut: a person deciding
+     * whether a row is a duplicate saw an incomplete list as a complete one
+     * (the `.in()` survey of 2026-12-27, issue #1 8130607620, item 1). It also
+     * sent 200 ids where the repository chose 150 (`IN_FILTER_CHUNK`).
+     * `readEveryIn` reads every id or fails whole.
+     */
+    const companies = await readEveryIn<Record<string, unknown>>(ids, (chunk, from, to) =>
+      db.from("eng_prospects").select("id, company, phone, county").in("id", chunk).order("id", { ascending: true }).range(from, to),
+    );
+    if (!companies.ok) return refuse(`The companies these rows name could not be read: ${companies.error}`);
+    const byId = new Map(companies.rows.map((c) => [String(c.id), { id: String(c.id), company: String(c.company), phone: (c.phone as string | null) ?? null, county: (c.county as string | null) ?? null }]));
     for (const r of rows) r.candidates = [...r.candidateIds, ...(r.prospectId ? [r.prospectId] : [])].map((id) => byId.get(id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
   }
   return { ok: true, rows, total: count, page: Math.max(1, query.page), pageSize: query.pageSize };
