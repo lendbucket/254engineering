@@ -134,6 +134,7 @@ export function SiteFooter() {
               <FooterLink href="/process">How it works</FooterLink>
               <FooterLink href="/about">About the firm</FooterLink>
               <FooterLink href="/government">Government and commercial</FooterLink>
+              <FooterLink href="/partners">Partner program</FooterLink>
               <FooterLink href="/roofing-partners">Roofing partners</FooterLink>
               <FooterLink href="/insights">Insights</FooterLink>
               <FooterLink href="/guides">Guides by topic</FooterLink>

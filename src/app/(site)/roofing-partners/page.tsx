@@ -231,7 +231,11 @@ export default function RoofingPartnersPage() {
               <Link href="/contact" className="font-semibold text-slate underline">
                 contact page
               </Link>
-              .
+              . The{" "}
+              <Link href="/partners" className="font-semibold text-slate underline">
+                partner program
+              </Link>{" "}
+              page covers realtors, property managers, builders and investors.
             </Callout>
           </div>
         </div>
