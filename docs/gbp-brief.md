@@ -9,7 +9,36 @@ one of the few mistakes on this build that is genuinely hard to undo.
 
 ---
 
+## 0. Google's current rules, applied (Robert's add-on of 2026-12-28, item 5, the digest's U8)
+
+Brought up to date against Google's Business Profile guidelines as summarised in
+`docs/x-bookmarks-digest.md` section 2 and the ruling column of its section 3.
+**Where an older paragraph below disagrees with this section, this section
+wins.** The older paragraphs are kept for their reasoning, and each one that
+changed is marked in place.
+
+| Rule | What it means for this firm |
+| --- | --- |
+| **One profile, for 254 Engineering only** | One business, one location, one profile. Its name is `254 Engineering`, the name the firm uses on its site and signage (`business.shortName`), with no city, keyword or legal suffix added. |
+| **A real staffed office in San Antonio** | The address is 11103 San Pedro Ave, San Antonio, TX 78216, from `src/config/contact.ts`. Google refuses virtual offices and unstaffed addresses. Whether staff work there during the published hours is Robert's to confirm before the profile is created. |
+| **No profile for Sealed Engineering or StampMyPlans at that address** | Two brands at one location take one brand's name unless they operate independently. The sister brands get no profile at the San Antonio office. TBPELS records both as assumed names of this one firm, so they are not independent businesses. |
+| **Hide the address if customers do not come there** | If buyers do not visit the office, the profile is a service-area business: the address goes to Google for verification only and is hidden, and the profile shows Texas as its area. If they do visit, it is shown. This is Robert's answer to give, and the site's published address follows the same answer, because both read `contact.ts`. |
+| **The fewest, most specific categories** | Primary `Structural engineer`. A second category only if the firm performs that work as its own line. No category added for reach. |
+| **No prices and no links in the description** | The description in section 5 carries neither, and must not gain either. Prices live on the site, from the price book. |
+
+**What changed below, and why.**
+
+- **Section 1's gate:** the registration issued on 2026-09-10 and was reissued as 254 Engineering LLC on 2026-09-21, so that condition is met. The office address is real. What remains is Robert's word on the two questions in the table: is the office staffed, and do customers come there.
+- **Section 3's name:** `254 Engineering`, not `254 Engineering Services`.
+- **Section 3's website:** `/san-antonio`, not `/corpus-christi`. The office moved on 2026-10-29, and `/san-antonio` is the location page for it, while Corpus Christi is now a market page with no address (CLAUDE.md section 2).
+- **Section 5's description is unchanged, word for word.** It is regulated copy. Two points in it are for Robert, not for a session: it lists "forensic investigation", which is none of the eight service lines in the catalogue; and it says the firm "is built to deliver", which is the prelaunch tense, while production has taken payment since 2026-11-14. Any rewrite comes to him word for word first.
+
 ## 1. Do not create the profile yet
+
+*Updated 2026-12-28: the first condition below is met (F-29811, reissued
+2026-09-21) and the second is an address now on file. What still stands before
+the profile is created is section 0: Robert confirms the office is staffed, and
+whether customers come there. Nobody creates the profile but Robert.*
 
 Two conditions have to be met first, and neither is a formality.
 
@@ -65,7 +94,9 @@ signal, and it invites the review that says nobody picks up.
 
 ## 3. Entry by entry
 
-**Business name.** `254 Engineering Services`
+**Business name.** `254 Engineering` *(corrected 2026-12-28 from
+`254 Engineering Services`: the name the firm uses is `business.shortName`, and
+section 0 governs)*
 
 Exactly that. Not the legal name, not with a city or a keyword appended. Adding
 words that are not on the signage is the most common cause of a suspended
@@ -96,7 +127,9 @@ service area business model is used, set the area to the state rather than
 enumerating cities. If a storefront address is shown, the service area still
 reads Texas.
 
-**Website.** `https://254engineering.com/corpus-christi`
+**Website.** `https://254engineering.com/san-antonio` *(corrected 2026-12-28
+from `/corpus-christi`: the office moved to San Antonio on 2026-10-29, and
+Corpus Christi is a market page with no address)*
 
 Not the homepage. The location page is the surface that states where the firm is,
 carries the same name, address, and phone the profile does, and resolves to the
@@ -131,6 +164,10 @@ actually filters on.
 ---
 
 ## 5. Description, ready to paste
+
+*Not yet ready to paste, 2026-12-28: see the two points for Robert at the end of
+section 0. The words below are unchanged. It carries no price and no link, and
+must not gain either.*
 
 > 254 Engineering is a veteran owned Texas engineering firm named for the 254
 > counties of Texas. Based in San Antonio, the firm is
