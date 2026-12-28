@@ -4,6 +4,14 @@ Work that has been identified and deliberately not built yet. Nothing here is a
 commitment to a date. An item earns a place on this list by having a stated
 reason and, where one exists, the concrete incident that produced it.
 
+## THE X BOOKMARKS DIGEST, 2026-12-28: IDEAS SORTED, NONE BUILT
+
+Robert's order of 2026-12-28 (17:02 Central): read every X bookmark and apply
+it to 254, Sealed Engineering and StampMyPlans. The record is
+`docs/x-bookmarks-digest.md`: what was read and what was not, where Google
+overrules a bookmark, and three lists (use it, already have it, leave it out
+and why). Nothing in it is built. Content items go through section 8 first.
+
 ## SEALNORTH: THE PLATFORM LICENSED TO OTHER REGISTERED FIRMS, SCOPED, NOT BUILT
 
 Robert's ruling of 2026-11-29 (issue #1, 7265982865): build the white label for
