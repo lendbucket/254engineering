@@ -2,7 +2,13 @@ import "server-only";
 import { supabaseAdmin } from "./supabase";
 import { can, type Actor } from "./ops-authz";
 import { writeAuditOrRefuse } from "./ops-audit";
-import { readEvery } from "./bounded-read";
+/*
+ * Every `.in()` here goes in chunks of IN_FILTER_CHUNK (150), the size the
+ * repository chose under the measured cliff of about 300 uuids. Four loops
+ * used 200, which had not failed and used the margin bounded-read.ts says not
+ * to (the `.in()` survey of 2026-12-27, issue #1 8130607620, item 3).
+ */
+import { IN_FILTER_CHUNK, readEvery } from "./bounded-read";
 import { logContact } from "./ops-contact-log";
 import { postMessage, threadView } from "./ops-threads";
 import { contactsFor, setStage, sourcesFor, type ProspectContact } from "./crm-prospects";
@@ -47,8 +53,8 @@ const LIST_COLUMNS =
 /** The newest contact log entry per company, read whole, in chunks of ids. */
 async function lastActivityFor(db: Db, ids: string[]): Promise<{ ok: true; map: Map<string, string> } | { ok: false; error: string }> {
   const map = new Map<string, string>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200);
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
+    const chunk = ids.slice(i, i + IN_FILTER_CHUNK);
     const read = await readEvery<{ prospect_id: string; created_at: string }>((from, to) =>
       db.from("eng_contact_log").select("prospect_id, created_at").in("prospect_id", chunk).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to),
     );
@@ -82,8 +88,8 @@ export async function companiesFor(actor: Actor | null): Promise<{ ok: true; row
   const ids = visible.map((r) => String(r.id));
 
   const sources = new Map<string, CrmSource[]>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200);
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
+    const chunk = ids.slice(i, i + IN_FILTER_CHUNK);
     const s = await readEvery<{ prospect_id: string; source: string }>((from, to) =>
       db.from("eng_prospect_sources").select("prospect_id, source").in("prospect_id", chunk).order("id", { ascending: true }).range(from, to),
     );
@@ -191,8 +197,8 @@ export async function assignablePeople(actor: Actor | null): Promise<{ ok: true;
 async function ownersOf(db: Db, ids: string[]): Promise<{ ok: true; owners: Map<string, CompanyPlace>; rows: Map<string, Record<string, unknown>> } | { ok: false; error: string }> {
   const owners = new Map<string, CompanyPlace>();
   const rows = new Map<string, Record<string, unknown>>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await db.from("eng_prospects").select("id, company, owner_id, county, tags, stage").in("id", ids.slice(i, i + 200));
+  for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
+    const { data, error } = await db.from("eng_prospects").select("id, company, owner_id, county, tags, stage").in("id", ids.slice(i, i + IN_FILTER_CHUNK));
     if (error) return refuse(`The companies could not be read: ${error.message}`);
     for (const r of data ?? []) {
       owners.set(String(r.id), { ownerId: (r.owner_id as string | null) ?? null, county: (r.county as string | null) ?? null });
@@ -212,10 +218,10 @@ async function applyAssignments(
   for (const c of changes) byOwner.set(c.after, [...(byOwner.get(c.after) ?? []), c.id]);
   let done = 0;
   for (const [owner, ids] of byOwner) {
-    for (let i = 0; i < ids.length; i += 200) {
-      const { error } = await db.from("eng_prospects").update({ owner_id: owner }).in("id", ids.slice(i, i + 200));
+    for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
+      const { error } = await db.from("eng_prospects").update({ owner_id: owner }).in("id", ids.slice(i, i + IN_FILTER_CHUNK));
       if (error) return refuse(`${done} of ${changes.length} were assigned and the rest could not be: ${error.message}`);
-      done += Math.min(200, ids.length - i);
+      done += Math.min(IN_FILTER_CHUNK, ids.length - i);
     }
   }
   for (const c of changes) {
