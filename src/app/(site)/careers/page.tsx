@@ -21,8 +21,11 @@ import { FaqBlock } from "@/components/site/FaqBlock";
 
 export const metadata: Metadata = buildMetadata({
   title: "Engineering Careers Across Texas | 254 Engineering",
+  /* Which description is true depends on whether a role is open (Robert's answer 2 of 2026-12-28 closed both). */
   description:
-    "Two open positions at a veteran owned Texas engineering firm serving all 254 counties: a licensed PE seat and field inspection work. Read the roles and apply.",
+    openPositions().length > 0
+      ? "Open positions at a veteran owned Texas engineering firm serving all 254 counties: licensed PE review and field inspection work. Read the roles and apply."
+      : "Careers at a veteran owned Texas engineering firm serving all 254 counties: how the firm works, how it engages people and how it hires. Read how it works.",
   path: "/careers",
 });
 
@@ -84,8 +87,9 @@ export default function CareersPage() {
             <p className="mt-2.5 text-[0.96rem] leading-[1.65] text-slate-fg-muted">
               {/* Ruling 2026-10-21: no "no engineer of record" sentence; the registration issued on 2026-09-10, so "pending" went too. */}
               The firm is not yet accepting engagements, so no assignments are being dispatched.
-              Applications are open and are being read now. Anyone who joins is
-              joining at the point where the firm becomes able to practice, not after it.
+              {open.length > 0
+                ? " Applications are open and are being read now. Anyone who joins is joining at the point where the firm becomes able to practice, not after it."
+                : " No position is open at the moment."}
             </p>
           </aside>
         ) : null}
@@ -118,8 +122,8 @@ export default function CareersPage() {
           <p className="mt-2 max-w-[70ch] text-[15px] leading-[1.7] text-slate-muted">
             This is a firm at launch. There is no office, no team photograph, and no headcount,
             because there are none of those things yet. Somebody who wants to inherit a working
-            system should not apply. Somebody who wants to set how one works should read the seats
-            below, because the person who takes them writes the standard rather than following it.
+            system should not apply. Somebody who wants to set how one works is the person this
+            firm will look for, because whoever takes a seat writes the standard rather than following it.
           </p>
         </div>
       </Section>
@@ -164,10 +168,18 @@ export default function CareersPage() {
       <section className="border-b border-limestone-line">
         <Container>
           <div className="py-14 sm:py-18">
+            {open.length === 0 ? (
+              <SectionHeading
+                eyebrow="Open positions"
+                title="No position is open"
+                lede="The firm is not hiring at the moment. When a seat opens it is described here as it actually is, including the engagement model and the parts people usually find out about late."
+              />
+            ) : (
+            <>
             <SectionHeading
               eyebrow="Open positions"
               title={open.length === 1 ? "One open position" : `${open.length} open positions`}
-              lede="Both are described as they actually are, including the engagement model and the parts people usually find out about late."
+              lede="Each is described as it actually is, including the engagement model and the parts people usually find out about late."
             />
             <CardGrid className="mt-11">
               {open.map((position) => (
@@ -199,6 +211,8 @@ export default function CareersPage() {
                 </li>
               ))}
             </CardGrid>
+            </>
+            )}
           </div>
         </Container>
       </section>

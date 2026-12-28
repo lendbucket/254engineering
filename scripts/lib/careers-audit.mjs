@@ -48,10 +48,46 @@ async function stepHeading(page) {
   return (await flowOf(page).locator("h2").first().textContent().catch(() => "")) || "";
 }
 
+/*
+ * WHICH ROLES ARE OPEN IS READ, AND EACH STATE IS ASSERTED FOR WHAT IT IS.
+ * Robert's answer 2 of 2026-12-28 closed both roles. A check that drove the
+ * flows regardless would fail on a site working perfectly, and one that skipped
+ * them would pass over nothing, so the state comes from the declaration
+ * (data/positions.ts, the operator's word, not the code under test) and the
+ * outcome asserted is the one true for that state: an open role is driven end
+ * to end, a closed role is asserted closed at its page AND at /api/apply.
+ * While both are closed the flows are not exercised, and the output says so.
+ */
+async function rolesOpen() {
+  const { positions } = await import("../../data/positions.ts");
+  const open = (slug) => positions.find((p) => p.slug === slug)?.open === true;
+  return { technician: open("field-inspection-technician"), engineer: open("professional-engineer") };
+}
+
+async function closedRole(BASE, rec, slug, roleKey, label) {
+  const html = await (await fetch(`${BASE}/careers/${slug}`)).text();
+  rec(`${label}: the closed page says it is closed`, html.includes("This position is closed"));
+  rec(`${label}: the closed page carries no application flow`, !html.includes('data-testid="application-flow"'));
+  rec(`${label}: the closed page is noindex`, /<meta[^>]+name="robots"[^>]+noindex/i.test(html));
+  const res = await fetch(`${BASE}/api/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: roleKey }),
+  });
+  rec(`${label}: /api/apply refuses an application to the closed role`, res.status === 409, String(res.status));
+}
+
 export async function careersChecks(ctx, BASE, rec, recSkip) {
-  await technicianFlow(ctx, BASE, rec);
-  await engineerFlow(ctx, BASE, rec, recSkip);
-  await sharedChecks(ctx, BASE, rec);
+  const open = await rolesOpen();
+  console.log(
+    `  careers: technician ${open.technician ? "open" : "closed"}, engineer ${open.engineer ? "open" : "closed"}` +
+      (open.technician || open.engineer ? "" : "; no application flow is exercised while both are closed"),
+  );
+  if (open.technician) await technicianFlow(ctx, BASE, rec);
+  else await closedRole(BASE, rec, "field-inspection-technician", "field_technician", "technician");
+  if (open.engineer) await engineerFlow(ctx, BASE, rec, recSkip);
+  else await closedRole(BASE, rec, "professional-engineer", "professional_engineer", "engineer");
+  await sharedChecks(ctx, BASE, rec, open);
 }
 
 // ------------------------------------------------------------- technician
@@ -489,7 +525,7 @@ async function engineerFlow(ctx, BASE, rec, recSkip) {
 
 // ----------------------------------------------------------------- shared
 
-async function sharedChecks(ctx, BASE, rec) {
+async function sharedChecks(ctx, BASE, rec, open) {
   // The upload route's guards, called directly, because the browser path cannot
   // reach them without storage configured.
   const post = (body) =>
@@ -540,9 +576,13 @@ async function sharedChecks(ctx, BASE, rec) {
   const unknownRole = await applyPost({ role: "chief-wizard" });
   rec("apply API: refuses an unknown role rather than guessing a track", unknownRole.status === 400);
 
-  const empty = await applyPost({ role: "field_technician" });
-  rec("apply API: refuses an empty application server side", empty.status === 422);
+  /* The schema checks reach the schema only for an open role; a closed role is refused before it (closedRole). */
+  if (open.technician) {
+    const empty = await applyPost({ role: "field_technician" });
+    rec("apply API: refuses an empty application server side", empty.status === 422);
+  }
 
+  if (open.engineer) {
   const wrongShape = await applyPost({
     role: "professional_engineer",
     applicationId: "00000000-0000-4000-8000-000000000000",
@@ -558,14 +598,20 @@ async function sharedChecks(ctx, BASE, rec) {
     wrongShape.status === 422,
     String(wrongShape.status),
   );
+  }
 
-  // The careers hub must route to both positions rather than carrying forms.
+  // The careers hub routes to every OPEN position, and lists none that is closed, rather than carrying forms.
   const hub = await (await fetch(`${BASE}/careers`)).text();
+  const main = hub.slice(hub.indexOf("<main"), hub.lastIndexOf("<footer"));
+  const linksTo = (slug) => main.includes(`href="/careers/${slug}"`);
   rec(
-    "careers hub: links to both position pages",
-    hub.includes('href="/careers/professional-engineer"') &&
-      hub.includes('href="/careers/field-inspection-technician"'),
+    "careers hub: links to each open position and to no closed one",
+    linksTo("professional-engineer") === open.engineer && linksTo("field-inspection-technician") === open.technician,
+    `engineer ${linksTo("professional-engineer")}/${open.engineer}, technician ${linksTo("field-inspection-technician")}/${open.technician}`,
   );
+  if (!open.engineer && !open.technician) {
+    rec("careers hub: says no position is open", main.includes("No position is open"));
+  }
   rec(
     "careers hub: carries no application form of its own",
     !/<form\b/i.test(hub.slice(hub.indexOf("<main"), hub.lastIndexOf("<footer"))),
