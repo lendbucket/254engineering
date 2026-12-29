@@ -18,6 +18,7 @@ import { turnaroundCopy } from "@/content/model-copy";
 import { servicePhotos } from "@/content/photos";
 import { ServiceOrderAction } from "@/components/services/ServiceOrderAction";
 import { HowOrderingWorks } from "@/components/services/HowOrderingWorks";
+import { ServiceRefundTerms } from "@/components/services/ServiceRefundTerms";
 import { deliverableAsSigned } from "@/lib/scope-live";
 import { serviceAnswer } from "@/content/foundation-local";
 import { proseNodes } from "@/components/ui/prose";
@@ -318,6 +319,9 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         waitlist before launch, chosen by the state that picks this page's action.
       */}
       <HowOrderingWorks slug={service.slug} />
+
+      {/* The fee and refund terms, word for word from the order page (Robert, 2026-12-28). */}
+      <ServiceRefundTerms serviceSlug={service.slug} />
 
       {relevantRegions.length > 0 ? (
         <section className="border-b border-limestone-line">
