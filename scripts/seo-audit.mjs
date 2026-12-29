@@ -847,6 +847,51 @@ if (schemaEmailsSeen === 0) {
   }
 
   /*
+   * EVERY SITEMAP PAGE IS WITHIN THREE CLICKS OF THE HOME PAGE. Robert's
+   * approval of row G, 2026-12-28 in session: "Everything within 3 clicks".
+   *
+   * Two inbound links say a page is linked; they say nothing about how far it
+   * sits from the front door. A post linked only from two other posts that are
+   * themselves deep passes the floor above and can still be five clicks down.
+   *
+   * The walk is breadth first from "/" over the RENDERED links of the pages
+   * already read, the same graph a crawler follows, template links included.
+   * A page that is never reached is named as unreached rather than counted as
+   * deep, and the walk asserts it reached the home page's own links, so an empty
+   * graph cannot print a pass.
+   */
+  const MAX_CLICKS = 3;
+  const depth = new Map([["/", 0]]);
+  const queue = ["/"];
+  while (queue.length) {
+    const at = queue.shift();
+    const page = pageHtml.get(at);
+    if (!page || depth.get(at) >= MAX_CLICKS + 1) continue;
+    for (const a of anchors(page.html)) {
+      const href = normalise(attr(a, "href") ?? "");
+      if (!href || depth.has(href)) continue;
+      depth.set(href, depth.get(at) + 1);
+      queue.push(href);
+    }
+  }
+  const depthBefore = problems.length;
+  const fromHome = [...depth.values()].filter((d) => d === 1).length;
+  if (!pageHtml.has("/") || fromHome === 0) {
+    problems.push(`the click depth walk reached ${fromHome} page(s) one click from the home page: a check over nothing`);
+  } else {
+    for (const route of routes) {
+      const d = depth.get(route);
+      if (d === undefined) problems.push(`${route}: not reached within ${MAX_CLICKS + 1} clicks of the home page; every sitemap page must be within ${MAX_CLICKS}`);
+      else if (d > MAX_CLICKS) problems.push(`${route}: ${d} clicks from the home page; every sitemap page must be within ${MAX_CLICKS}`);
+    }
+    if (problems.length === depthBefore) {
+      const deepest = Math.max(...routes.map((r) => depth.get(r)));
+      const atDeepest = routes.filter((r) => depth.get(r) === deepest).length;
+      console.log(`PASS: all ${routes.length} sitemap pages are within ${MAX_CLICKS} clicks of the home page (deepest ${deepest}, ${atDeepest} page(s) there; ${fromHome} pages one click away).`);
+    }
+  }
+
+  /*
    * EVERY POST IS REACHABLE FROM THE INSIGHTS HUB. Robert's ruling of
    * 2026-10-18 and his answer 3 of 2026-11-13: the hub is grouped by section,
    * shows a few posts of each, and links to each section's page, so a post must
