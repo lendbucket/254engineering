@@ -85,7 +85,7 @@ export default async function PositionPage({ params }: { params: Promise<{ slug:
       ) : null}
 
       <PageHeader
-        eyebrow="Open position"
+        eyebrow={position.open ? "Open position" : "Closed position"}
         title={position.title}
         lede={position.teaser}
         crumbs={crumbs}

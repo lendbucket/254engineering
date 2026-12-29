@@ -44,6 +44,10 @@ import { allPages } from "./lib/surfaces.mjs";
 import { PORTS } from "./lib/ports.mjs";
 import { auditClient } from "./lib/db-target.mjs";
 import { attachFranchiseeOwner, franchiseSeedScreens, seededFranchisee } from "./lib/franchise-seed.mjs";
+import { positions } from "../data/positions.ts";
+
+/* Whether the technician role is open, from the operator's declaration (see the form states below). */
+const TECHNICIAN_OPEN = positions.find((p) => p.slug === "field-inspection-technician")?.open === true;
 
 const WIDTHS = [390, 1280];
 const HEIGHT = 900;
@@ -134,15 +138,25 @@ const TEMPLATES = [
     submitEmpty: "Join the waitlist",
     expect: "Enter your name.",
   },
-  {
-    // The careers application is five steps now, so the error state under test
-    // is step one refusing to advance rather than a submit being refused.
-    name: "application step errors",
-    path: "/careers/field-inspection-technician",
-    submitEmpty: "Continue",
-    expect: "Enter your full name.",
-  },
+  /*
+   * The careers application is five steps now, so the error state under test
+   * is step one refusing to advance rather than a submit being refused. A
+   * CLOSED role renders no form (Robert's answer 2 of 2026-12-28 closed both),
+   * so the state is measured only while the technician role is open, read from
+   * the declaration, and the run says when it is not.
+   */
+  ...(TECHNICIAN_OPEN
+    ? [{
+        name: "application step errors",
+        path: "/careers/field-inspection-technician",
+        submitEmpty: "Continue",
+        expect: "Enter your full name.",
+      }]
+    : []),
 ];
+if (!TECHNICIAN_OPEN) {
+  process.stdout.write("  note: the technician role is closed, so its application error state is not measured.\n");
+}
 
 function log(msg) {
   process.stdout.write(msg + "\n");

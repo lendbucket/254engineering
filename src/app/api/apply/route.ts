@@ -47,6 +47,15 @@ async function handlePOST(request: Request) {
   }
 
   const isEngineer = role === "professional_engineer";
+
+  /* A closed role takes no application (Robert's answer 2 of 2026-12-28). Its page hides the form; this is the door. */
+  if (!positionByTrack(isEngineer ? "engineer" : "technician")?.open) {
+    return NextResponse.json(
+      { ok: false, message: "This position is not open, so the firm is not taking applications for it." },
+      { status: 409 },
+    );
+  }
+
   const schema = isEngineer ? engineerApplicationSchema : technicianApplicationSchema;
   const parsed = schema.safeParse(payload);
 
