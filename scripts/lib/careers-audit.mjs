@@ -58,7 +58,7 @@ async function stepHeading(page) {
  * to end, a closed role is asserted closed at its page AND at /api/apply.
  * While both are closed the flows are not exercised, and the output says so.
  */
-async function rolesOpen() {
+export async function rolesOpen() {
   const { positions } = await import("../../data/positions.ts");
   const open = (slug) => positions.find((p) => p.slug === slug)?.open === true;
   return { technician: open("field-inspection-technician"), engineer: open("professional-engineer") };

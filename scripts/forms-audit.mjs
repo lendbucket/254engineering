@@ -29,7 +29,7 @@
 // passes is how a broken write path ships.
 import { chromium } from "playwright";
 import { auditClient } from "./lib/db-target.mjs";
-import { careersChecks } from "./lib/careers-audit.mjs";
+import { careersChecks, rolesOpen } from "./lib/careers-audit.mjs";
 import { guardedSurfaces } from "./lib/surfaces.mjs";
 import { intakeAnswer } from "../src/lib/intake.ts";
 import { AUDIT_BASE_URL } from "./lib/ports.mjs";
@@ -900,26 +900,44 @@ async function roundTripChecks() {
     .eq("site", "254")
     .eq("name", MARKER);
 
-  rec(
-    "round trip: the technician application lands in eng_applications under site 254",
-    Array.isArray(apps) && apps.length >= 1 && apps.every((r) => r.site === "254"),
-    `${apps?.length ?? 0} row(s)`,
-  );
-  rec(
-    "round trip: the structured answers land in the payload column",
-    Array.isArray(apps) &&
-      apps.some(
-        (r) =>
-          r.role === "field_technician" &&
-          Array.isArray(r.payload?.countiesServed) &&
-          r.payload.countiesServed.length === 18 &&
-          r.payload.backgroundOther === "Storm restoration",
-      ),
-  );
-  rec(
-    "round trip: the row id is the id the uploads were keyed to",
-    Array.isArray(apps) && apps.some((r) => r.id === r.payload?.applicationId),
-  );
+  /*
+   * A CLOSED ROLE HAS NO APPLICATION TO ROUND TRIP. Robert's answer 2 of
+   * 2026-12-28 closed both roles, and these three checks then failed on the
+   * board reading 0 rows: the role was refused (409) exactly as it should be.
+   * The state comes from data/positions.ts, the declaration, and the outcome
+   * asserted is the one true for it: open, the application lands with its
+   * answers; closed, the read succeeds and nothing landed. Reopening the role
+   * brings the three checks back with no edit here.
+   */
+  const { technician: technicianOpen } = await rolesOpen();
+  if (technicianOpen) {
+    rec(
+      "round trip: the technician application lands in eng_applications under site 254",
+      Array.isArray(apps) && apps.length >= 1 && apps.every((r) => r.site === "254"),
+      `${apps?.length ?? 0} row(s)`,
+    );
+    rec(
+      "round trip: the structured answers land in the payload column",
+      Array.isArray(apps) &&
+        apps.some(
+          (r) =>
+            r.role === "field_technician" &&
+            Array.isArray(r.payload?.countiesServed) &&
+            r.payload.countiesServed.length === 18 &&
+            r.payload.backgroundOther === "Storm restoration",
+        ),
+    );
+    rec(
+      "round trip: the row id is the id the uploads were keyed to",
+      Array.isArray(apps) && apps.some((r) => r.id === r.payload?.applicationId),
+    );
+  } else {
+    rec(
+      "round trip: the technician role is closed, and no application landed in eng_applications",
+      Array.isArray(apps) && apps.length === 0,
+      Array.isArray(apps) ? `${apps.length} row(s)` : "the read failed",
+    );
+  }
 
   /*
    * Teardown, rows and objects.
