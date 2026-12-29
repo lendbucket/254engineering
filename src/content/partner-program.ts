@@ -349,7 +349,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
       },
       {
         q: "Which document will the city or the lender want?",
-        a: "Settle it with a person at the firm before the job is sent. That call costs nothing and saves sending for the wrong letter.",
+        a: "Settle it with a person at the firm before the job is sent. A call before anybody pays saves sending for the wrong letter.",
       },
       {
         q: "Can work on properties we own go through the account?",
