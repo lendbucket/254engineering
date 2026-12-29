@@ -115,8 +115,8 @@ export default async function PartnerAudiencePage({ params }: { params: Promise<
       <CloseBand
         title={a.closeTitle}
         body="A person at the firm answers the phone and reviews every application."
-        primary={act.primary}
-        secondary={act.secondary}
+        primary={a.apply}
+        secondary={{ href: "/contact", label: "Talk to the firm" }}
       />
       <p className={`${look.in} ${look.after}`}>
         The <Link href={PARTNER_HUB.path}>partner program</Link> page covers the other kinds of partner.

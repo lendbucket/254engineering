@@ -34,7 +34,7 @@ export default function PartnerApplyPage() {
   const phone = displayPhone();
   const tel = telHref();
   const host = new URL(business.url).host;
-  const call = phone && tel ? { href: tel, label: `Call ${phone}` } : { href: "/contact", label: "Talk to the firm" };
+  const call = phone && tel ? { href: tel, label: "Call" } : { href: "/contact", label: "Talk to the firm" };
 
   return (
     <div className={look.root}>
@@ -76,7 +76,8 @@ export default function PartnerApplyPage() {
               ) : (
                 <>Email </>
               )}
-              <a href={`mailto:${business.email}`}>{business.email}</a>. {NO_PAYMENT_SENTENCE}
+              <a href={`mailto:${business.email}`}>{business.email}</a>, or write through the{" "}
+              <Link href="/contact">contact page</Link>. {NO_PAYMENT_SENTENCE}
             </p>
           </div>
         </div>
