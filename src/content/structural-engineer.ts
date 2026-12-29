@@ -381,6 +381,49 @@ export const proximityPages: ProximityPage[] = [
           "It is checkable in the same way as an individual license. Anyone commissioning engineering from a company rather than from a named individual should confirm both.",
         ],
       },
+      /*
+       * WHAT A SEAL MEANS AND WHAT A SEALED LETTER STATES. Robert's answer B of
+       * 2026-12-28 (issue #1, the draft at 8167548328): strengthen this page
+       * rather than add one. Approved word for word, with the rule checked
+       * against the official text first. Two sentences follow that text where
+       * it is wider than the draft's source copy, and are marked below.
+       *
+       * Sources, read 2026-12-28:
+       *   Tex. Occ. Code § 1001.401(b) and (c), Use of Seal,
+       *     https://statutes.capitol.texas.gov/Docs/OC/htm/OC.1001.htm#1001.401
+       *     (read at texas.public.law, which links that official text).
+       *   22 Tex. Admin. Code § 137.33(a), (b), (e), (f) and (n), Sealing
+       *     Procedures, as amended effective July 3, 2022 (47 TexReg 3687),
+       *     read in the board's own "TBPELS Acts and Rules", effective
+       *     December 10, 2026, https://pels.texas.gov/downloads/lawrules.pdf,
+       *     page 84. The Secretary of State's viewer is a script application
+       *     that a plain request cannot read; the board's copy carries the same
+       *     source note as the Cornell copy the draft was written from.
+       * (n)(1): an engineer employed by a government agency shows only the
+       * agency's name, which is why the sentence says "from a firm".
+       */
+      {
+        eyebrow: "The seal",
+        title: "What a seal on a document means",
+        lede: "A seal is a personal act by one licensed engineer, and Texas law says what it promises.",
+        body: [
+          /* "and to set out the scope of that engineer's work": 137.33(a) states it as the seal's second purpose. */
+          "Texas requires a licensed engineer's seal on a plan, specification, plat or report issued for a project built or used in the state, under section 1001.401 of the Occupations Code. The board's rule states the purpose plainly: to assure the user that the work was performed or directly supervised by the engineer named on the seal, and to set out the scope of that engineer's work. On sealing, the engineer takes full professional responsibility for that work.",
+          "Three things follow, and each can be checked on the document itself. The seal names one person, so the name on it is the name to look up on the board's roster. An engineer may seal only work done by them or under their direct supervision. And nobody may place a seal on a document once the license named on it has expired or been suspended or revoked.",
+          "The same rule requires every engineering document a license holder releases, preliminary ones included, to show the firm's name and its registration number. A sealed letter from a firm that carries neither is worth a question before anybody relies on it.",
+        ],
+      },
+      {
+        eyebrow: "The letter",
+        title: "What a sealed letter states, and what it does not",
+        lede: "The seal covers what the document says. It does not reach questions the document never asked.",
+        body: [
+          "A sealed letter should name the property, the date of the visit, what was observed, and the engineer's opinion on the question the engagement asked. The seal, the signature and the date go on the final version before it is released.",
+          "Read it for its scope as carefully as for its conclusion. An opinion on a foundation is not an opinion on the roof, and an opinion on what was observed on one day is not a promise about how the structure will behave later. A letter that does not say what was and was not looked at leaves the reader to guess, which is the reason to get the scope in writing first.",
+          /* "that wording, or wording like it": 137.33(e) says "the following text or similar wording". */
+          "A document marked as released for interim review under a named engineer's authority, and not to be used for construction, bidding or permit, is a preliminary document rather than a sealed one. The board's rule gives that wording, or wording like it, for exactly that purpose.",
+        ],
+      },
       {
         eyebrow: "Scope",
         title: "Get the question in writing before the visit",
