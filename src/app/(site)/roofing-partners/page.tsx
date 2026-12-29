@@ -223,7 +223,7 @@ export default function RoofingPartnersPage() {
         primary={{ href: APPLY, label: "Get started" }}
         secondary={{ href: BOOK_A_CALL_URL, label: "Ask a question first", newTab: true }}
       />
-      <PhoneDock call={call ?? create} other={call ? { href: APPLY, label: "Get started" } : { href: "/partners", label: "Partner program" }} />
+      <PhoneDock call={tel ? { href: tel, label: "Call" } : create} other={call ? { href: APPLY, label: "Get started" } : { href: "/partners", label: "Partner program" }} />
     </div>
   );
 }
