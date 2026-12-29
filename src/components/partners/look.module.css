@@ -1,0 +1,895 @@
+/*
+ * THE PARTNER PAGES' LOOK. Robert's overnight add-on of 2026-12-29, item 2:
+ * the look he approved for Wattsmith's partner pages (artifact
+ * TRJSD593WBC6kr1wFwQg2j, version 1798507237-e06a), made 254's own (item 3):
+ * our logo stays in the site header, navy and gold come from the brand tokens,
+ * Inter is our face, and the Texas county map stands where the skyline stood.
+ *
+ * Carried over from that design: the gold hero with a stacked italic headline,
+ * the slanted gold and navy band, the leaning buttons, the "call you get"
+ * panels, the breaker panel steps, the plain board, the folding questions, the
+ * closing gold band and the phone bar on a phone. Left out on purpose (item 4):
+ * the pay slip, its slider and every figure about pay.
+ *
+ * Gold is a ground here and never text on a light surface (CLAUDE.md 2b): navy
+ * on gold, gold on navy, and nothing else.
+ */
+
+.root {
+  --pp-navy: var(--color-slate);
+  --pp-deep: var(--color-slate-deep);
+  --pp-ink: var(--color-slate-ink);
+  --pp-gold: var(--color-brass-light);
+  --pp-bone: var(--color-limestone-sunk);
+  --pp-line: var(--color-limestone-line);
+  --pp-mut: var(--color-slate-muted);
+  --pp-mutd: var(--color-slate-fg-muted);
+  --pp-italic: var(--font-inter-italic), var(--font-sans);
+  color: var(--pp-ink);
+  overflow-x: clip;
+}
+
+.in {
+  width: min(100% - 32px, 1200px);
+  margin-inline: auto;
+}
+
+.sec {
+  padding-block: 64px;
+}
+
+.h2 {
+  margin: 0;
+  font: italic 800 34px/1.08 var(--pp-italic);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: inherit;
+}
+
+.h3 {
+  margin: 0;
+  font: italic 700 19px/1.25 var(--pp-italic);
+  text-transform: uppercase;
+}
+
+.lead {
+  margin-top: 14px;
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--pp-mut);
+}
+
+.onDark .lead {
+  color: var(--pp-mutd);
+}
+
+.band {
+  height: 12px;
+  background: repeating-linear-gradient(115deg, var(--pp-gold) 0 26px, var(--pp-deep) 26px 60px);
+}
+
+.lines {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 14px;
+  transform: skewX(-10deg);
+  background: repeating-linear-gradient(115deg, currentColor 0 6px, transparent 6px 13px);
+}
+
+/* The partner pages' own row of links, under the site header. */
+.subnav {
+  background: var(--pp-bone);
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.subnav ul {
+  display: flex;
+  gap: 4px 22px;
+  overflow-x: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.subnav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--pp-navy);
+}
+
+.subnav a[aria-current="page"] {
+  box-shadow: inset 0 -3px var(--pp-navy);
+}
+
+/* Buttons: the ten degree lean. */
+.btn {
+  display: inline-block;
+  transform: skewX(-10deg);
+  background: var(--pp-gold);
+  color: var(--pp-deep);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: background 0.15s;
+}
+
+.btn > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 26px;
+  transform: skewX(10deg);
+  white-space: nowrap;
+}
+
+.btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.btn:hover {
+  background: #f0c062;
+}
+
+.dark {
+  background: var(--pp-deep);
+  color: #fff;
+}
+
+.dark:hover {
+  background: var(--pp-navy);
+}
+
+.line {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--pp-deep);
+  color: var(--pp-deep);
+}
+
+.line:hover {
+  background: rgba(0, 21, 47, 0.08);
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin-top: 22px;
+  padding-inline: 5px;
+}
+
+.cta .btn {
+  flex: 1 1 240px;
+  text-align: center;
+}
+
+/* Hero. */
+.hero {
+  position: relative;
+  background: var(--pp-gold);
+  color: var(--pp-deep);
+  overflow: hidden;
+}
+
+.heroRow {
+  position: relative;
+  z-index: 1;
+  padding: 30px 0 0;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.h1 {
+  margin: 0;
+  font: italic 900 clamp(36px, 10.4vw, 72px)/0.98 var(--pp-italic);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.h1 > span {
+  display: block;
+}
+
+.h1 .big {
+  font-size: 1.32em;
+}
+
+.say {
+  margin-top: 16px;
+  max-width: 40ch;
+  font-size: 19px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.mapWrap {
+  position: relative;
+  margin: 18px -16px 0;
+}
+
+.mapWrap img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mapWrap::after {
+  content: "";
+  position: absolute;
+  inset: 62% 0 0 0;
+  background: linear-gradient(rgba(0, 21, 47, 0), var(--pp-deep) 88%);
+}
+
+.heroFoot {
+  background: var(--pp-deep);
+  height: 28px;
+}
+
+/* Who it is for, and the call you get. */
+.bone {
+  background: var(--pp-bone);
+}
+
+.panel {
+  display: grid;
+  margin-top: 26px;
+  background: #fff;
+}
+
+.scene {
+  background: var(--pp-deep);
+  display: flex;
+  flex-direction: column;
+}
+
+.scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.call {
+  padding: 22px 22px 26px;
+  flex: 1;
+  color: #fff;
+}
+
+.call small {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pp-gold);
+}
+
+.call p {
+  margin: 8px 0 0;
+  font: italic 600 23px/1.3 var(--pp-italic);
+}
+
+.take {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 22px 0;
+}
+
+.take ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.take li {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--pp-line);
+}
+
+.take li p {
+  margin: 4px 0 0;
+  color: var(--pp-mut);
+  line-height: 1.55;
+}
+
+.take li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--pp-navy);
+  text-underline-offset: 4px;
+}
+
+.gets {
+  margin: 22px -22px 0;
+  padding: 20px 22px;
+  background: var(--pp-gold);
+  color: var(--pp-deep);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.gets b {
+  display: block;
+  margin-bottom: 4px;
+  font: italic 800 20px/1.2 var(--pp-italic);
+  text-transform: uppercase;
+}
+
+.after {
+  margin-top: 16px;
+  font-size: 15px;
+  color: var(--pp-mut);
+}
+
+/* Reader cards on the hub. */
+.cards {
+  display: grid;
+  gap: 12px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  border-top: 6px solid var(--pp-navy);
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.card div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  padding: 18px 20px 20px;
+}
+
+.card p {
+  margin: 0;
+  color: var(--pp-mut);
+  line-height: 1.55;
+}
+
+.card .go {
+  margin-top: auto;
+  font-weight: 700;
+  color: var(--pp-navy);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.card:hover {
+  border-top-color: var(--pp-gold);
+}
+
+/* The breaker panel. */
+.how {
+  background: var(--pp-deep);
+  color: #fff;
+}
+
+.box {
+  position: relative;
+  margin-top: 32px;
+}
+
+.steel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 104px;
+  background: linear-gradient(90deg, #36475c, #52677f 18%, #43566c 60%, #2b394a);
+  box-shadow: inset 0 0 0 3px #1d2938, inset 0 0 0 5px #61768d;
+}
+
+.steel::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 26px;
+  bottom: 26px;
+  width: 6px;
+  margin-left: -3px;
+  background: var(--pp-gold);
+}
+
+.once {
+  position: relative;
+  margin: 0;
+  padding: 14px 0 6px 126px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pp-gold);
+}
+
+.steps {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 22px;
+  align-items: center;
+  min-height: 104px;
+  padding: 10px 0;
+}
+
+.step p {
+  margin: 4px 0 0;
+  color: var(--pp-mutd);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.brk {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 86px;
+  height: 58px;
+  background: linear-gradient(#1b232c, #0a0f14);
+  box-shadow: 0 0 0 2px #05080b, inset 0 1px 0 #465463, 0 6px 10px rgba(0, 0, 0, 0.45);
+}
+
+.brk::before {
+  content: "";
+  position: absolute;
+  inset: 11px 10px;
+  background: #05080b;
+}
+
+.brk i {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 42px;
+  width: 34px;
+  background: linear-gradient(90deg, #f3c56a, var(--pp-gold));
+  color: var(--pp-deep);
+  font: normal 800 20px/42px var(--font-sans);
+  text-align: center;
+}
+
+.brk u {
+  position: absolute;
+  left: 15px;
+  top: 0;
+  bottom: 0;
+  font: normal 700 12px/58px var(--font-sans);
+  text-decoration: none;
+  color: #fff;
+  letter-spacing: 0.04em;
+}
+
+/* The plain board: what a partnership is not. */
+.board {
+  display: grid;
+  gap: 3px;
+  margin-top: 28px;
+}
+
+.board > div {
+  background: #fff;
+  padding: 22px 22px 26px;
+}
+
+.board .n {
+  margin: 0 0 0 -3px;
+  font: italic 900 64px/1 var(--pp-italic);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--pp-navy);
+}
+
+.board .top3 {
+  background: var(--pp-deep);
+  color: #fff;
+}
+
+.board .top3 .n {
+  color: var(--pp-gold);
+}
+
+.board h3 {
+  margin-top: 12px;
+}
+
+.board p {
+  margin: 8px 0 0;
+  color: var(--pp-mut);
+  line-height: 1.55;
+}
+
+.board .top3 p {
+  color: var(--pp-mutd);
+}
+
+.small {
+  margin-top: 20px;
+  max-width: 92ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--pp-mut);
+}
+
+.looks {
+  margin: 8px 0 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.looks li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--pp-line);
+  line-height: 1.5;
+}
+
+.looks .lines {
+  width: 26px;
+  margin-top: 5px;
+  color: var(--pp-navy);
+}
+
+/* Folding questions. */
+.fold {
+  margin-top: 28px;
+  border-top: 1px solid #c4ccd4;
+}
+
+.fold details {
+  border-bottom: 1px solid #c4ccd4;
+}
+
+.fold summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  min-height: 60px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold summary::after {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(currentColor, currentColor) center/18px 3px no-repeat,
+    linear-gradient(currentColor, currentColor) center/3px 18px no-repeat;
+}
+
+.fold details[open] > summary::after {
+  background: linear-gradient(currentColor, currentColor) center/18px 3px no-repeat;
+}
+
+.fold details > p {
+  margin: 0;
+  padding: 0 36px 22px 0;
+  max-width: 72ch;
+  color: var(--pp-mut);
+  line-height: 1.6;
+}
+
+.fold details > p a {
+  color: var(--pp-navy);
+  font-weight: 700;
+}
+
+/* Closing band. */
+.close {
+  position: relative;
+  background: var(--pp-gold);
+  color: var(--pp-deep);
+  overflow: hidden;
+}
+
+.close .in {
+  position: relative;
+  z-index: 1;
+  padding-block: 60px 0;
+}
+
+.close .h2 {
+  font-size: clamp(40px, 12vw, 84px);
+  line-height: 0.98;
+}
+
+.close p {
+  margin: 14px 0 0;
+  max-width: 46ch;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.closeMap {
+  width: min(100%, 560px);
+  margin: 28px auto 0;
+}
+
+.closeMap img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The phone bar, on a phone only. */
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--pp-deep);
+  box-shadow: 0 -8px 24px rgba(0, 21, 47, 0.3);
+}
+
+.dock a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60px;
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dock a:first-child {
+  background: var(--pp-gold);
+  color: var(--pp-deep);
+}
+
+.dock a:last-child {
+  background: var(--pp-deep);
+  color: #fff;
+}
+
+.dock svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 760px) {
+  .sec {
+    padding-block: 96px;
+  }
+
+  .h2 {
+    font-size: 50px;
+  }
+
+  .panel {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .take {
+    padding: 12px 34px 0;
+  }
+
+  .gets {
+    margin: auto -34px 0;
+    padding: 24px 34px;
+  }
+
+  .call {
+    padding: 28px 34px 34px;
+  }
+
+  .call p {
+    font-size: 28px;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .board {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .board > div {
+    padding: 28px 30px 34px;
+  }
+
+  .cta .btn {
+    flex: none;
+  }
+
+  .dock {
+    display: none;
+  }
+
+  .mapWrap {
+    margin-inline: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .heroRow {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 48px;
+    align-items: center;
+    padding: 64px 0 56px;
+  }
+
+  .h1 {
+    font-size: 64px;
+  }
+
+  .say {
+    font-size: 21px;
+  }
+
+  .mapWrap {
+    margin: 0;
+  }
+
+  .mapWrap::after {
+    display: none;
+  }
+
+  .heroFoot {
+    height: 0;
+  }
+
+  .cards {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .steel {
+    left: 50%;
+    width: 200px;
+    margin-left: -100px;
+  }
+
+  .once {
+    width: 176px;
+    margin: 0 auto;
+    padding: 12px 0;
+    background: var(--pp-gold);
+    color: var(--pp-deep);
+    text-align: center;
+    z-index: 1;
+  }
+
+  .box {
+    padding-block: 24px 20px;
+  }
+
+  .steps {
+    padding: 8px 0;
+  }
+
+  .step {
+    grid-template-columns: 1fr 200px 1fr;
+    gap: 40px;
+    min-height: 118px;
+  }
+
+  .step .brk {
+    grid-column: 2;
+    grid-row: 1;
+    width: 140px;
+    height: 74px;
+  }
+
+  .step .txt {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .steps .step:nth-child(even) .txt {
+    grid-column: 1;
+    text-align: right;
+  }
+
+  .brk i {
+    left: 74px;
+    width: 52px;
+    font-size: 26px;
+    line-height: 58px;
+  }
+
+  .brk u {
+    left: 28px;
+    font-size: 15px;
+    line-height: 74px;
+  }
+
+  .step p {
+    font-size: 17px;
+  }
+
+  .rule2 {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 60px;
+  }
+
+  .rule2 .fold {
+    margin-top: 0;
+  }
+
+  .close .in {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 48px;
+    align-items: center;
+    padding-block: 80px;
+  }
+
+  .closeMap {
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}

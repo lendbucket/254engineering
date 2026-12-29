@@ -69,6 +69,7 @@ export const partnerPhotos: Record<string, SurfacePhoto> = {
   realtors: PHOTO.framing,
   "property-managers": PHOTO.road,
   "builders-and-investors": PHOTO.roof,
+  roofers: PHOTO.storm,
 };
 
 /**
