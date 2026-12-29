@@ -916,6 +916,8 @@ if (schemaEmailsSeen === 0) {
     const whole = Math.floor(cents / 100).toLocaleString("en-US");
     return cents % 100 === 0 ? `$${whole}` : `$${whole}.${String(cents % 100).padStart(2, "0")}`;
   };
+  const { refundDisclosure } = await import("../src/lib/ops-orders.ts");
+  let termsChecked = 0;
   const before = problems.length;
   const quoted = [];
   if (!expectedRegistration) problems.push("service facts: the register in src/config/credentials.ts holds no firm registration to expect");
@@ -933,6 +935,22 @@ if (schemaEmailsSeen === 0) {
       const visible = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
       if (!text.includes(visible)) problems.push(`${route}: the phone ${visible} from its tel: link is not in the visible text`);
     }
+    /*
+     * THE FEE AND REFUND TERMS, WORD FOR WORD FROM THE ORDER PAGE. Robert's
+     * answer of 2026-12-28 in session: "Fee and refund terms: yes, on each
+     * service page, word for word from the order page." The requirement IS
+     * sameness with what /order shows before payment, so the expectation is
+     * the function /order renders, refundDisclosure(), for every deliverable
+     * on the line, and the order page's own heading. A line missing from the
+     * HTML the server sends is named with its deliverable.
+     */
+    if (!text.includes("If the engineer declines")) problems.push(`${route}: the heading "If the engineer declines" from the order page is not in the server-rendered text`);
+    for (const entry of deliverablesFor(slug)) {
+      for (const line of refundDisclosure(entry)) {
+        termsChecked++;
+        if (!text.includes(line.replace(/\s+/g, " "))) problems.push(`${route}: ${entry.serviceSlug}:${entry.tier ?? "standard"} refund line is not in the server-rendered text: "${line}"`);
+      }
+    }
     const prices = deliverablesFor(slug).map(statedPriceCents).filter((c) => typeof c === "number");
     if (prices.length === 0) {
       quoted.push(slug);
@@ -941,9 +959,10 @@ if (schemaEmailsSeen === 0) {
     const shown = prices.filter((c) => new RegExp(`\\${dollars(c)}(?![0-9,])`).test(text));
     if (shown.length === 0) problems.push(`${route}: none of its stated prices (${prices.map(dollars).join(", ")}) is in the server-rendered text`);
   }
+  if (serviceRoutes.length > 0 && termsChecked === 0) problems.push("service facts: no refund line was checked on any service page: a check over nothing");
   if (problems.length === before) {
     console.log(
-      `PASS: all ${serviceRoutes.length} service pages carry a stated price, "${expectedRegistration}" and the phone as text in the HTML the server sends` +
+      `PASS: all ${serviceRoutes.length} service pages carry a stated price, "${expectedRegistration}", the phone, and the order page's fee and refund terms (${termsChecked} lines) as text in the HTML the server sends` +
         (quoted.length ? `; quoted by ruling, no price expected: ${quoted.join(", ")}` : "") +
         ".",
     );
