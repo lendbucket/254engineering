@@ -20,6 +20,12 @@
  * deliberately, because an auto extending posting is a posting that outlives the
  * job. OWNER VERIFICATION: refresh or close before it lapses.
  *
+ * BOTH ROLES ARE CLOSED since Robert's answer 2 of 2026-12-28: "Close both
+ * job postings, the PE and the field inspection technician. Set them to open:
+ * false." A closed role keeps its page, noindex and saying it is closed, emits
+ * no JobPosting, leaves the sitemap, and /api/apply refuses it. The home
+ * page's careers section and the hub's list show only open roles.
+ *
  * Both roles were refreshed to 2027-01-31 on 2026-10-31, on Robert's word at
  * 10:26 Central that both stay open, after seo-audit's 30 day window turned
  * every board red on the 2026-11-30 dates.
@@ -186,7 +192,8 @@ export const positions: Position[] = [
       "None of that is a promise, and it is written here as intent for that reason. What is contractual is the retainer, the commitment it attaches to, and the refusal right. Everything beyond that is what the firm is trying to build and would rather state honestly than dress up.",
     ],
 
-    open: true,
+    /* Closed on Robert's answer 2 of 2026-12-28 (issue #1, after 8162737694). */
+    open: false,
     employmentType: "PART_TIME",
     datePosted: "2026-08-16",
     validThrough: "2027-01-31",
@@ -253,7 +260,8 @@ export const positions: Position[] = [
       "The firm intends to support Part 107 certification for technicians who want it, because aerial imagery is how a steep or brittle roof gets inspected without damaging it. That support is an intent rather than a current program.",
     ],
 
-    open: true,
+    /* Closed on Robert's answer 2 of 2026-12-28 (issue #1, after 8162737694). */
+    open: false,
     employmentType: "CONTRACTOR",
     datePosted: "2026-08-16",
     validThrough: "2027-01-31",

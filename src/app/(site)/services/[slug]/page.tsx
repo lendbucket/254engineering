@@ -20,6 +20,7 @@ import { ServiceOrderAction } from "@/components/services/ServiceOrderAction";
 import { HowOrderingWorks } from "@/components/services/HowOrderingWorks";
 import { deliverableAsSigned } from "@/lib/scope-live";
 import { serviceAnswer } from "@/content/foundation-local";
+import { proseNodes } from "@/components/ui/prose";
 
 /**
  * Every service page is generated at build time and there is no dynamic
@@ -198,7 +199,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               key={i}
               className={`text-[17px] leading-[1.78] text-slate-muted ${i > 0 ? "mt-6" : ""}`}
             >
-              {paragraph}
+              {proseNodes(paragraph)}
             </p>
           ))}
         </div>
