@@ -513,9 +513,16 @@ const DIR = join(process.cwd(), "supabase", "migrations");
  * eng_franchise_invoices, 1,733 to 1,753; tables 130 to 131. Read off
  * fingerprint-at.mjs on the chain to 0141, with 0140 reproducing its pair
  * first. Same commit.
+ *
+ * Moved by 0142, a partner application names its kind (plan 8160182249 B3):
+ * partner_type, cities, license_number and work_needed on
+ * eng_roofer_applications, 1,753 to 1,757; tables unchanged at 131. The
+ * 0142 commit wrote the ledger entry and left this pin behind, which the
+ * preflight caught on 2026-12-29; the figure is the one the ledger records,
+ * and the replay agrees with it.
  */
-const EXPECTED_FINGERPRINT = "552def677b07c65a6659f34344070e7b";
-const EXPECTED_COLUMNS = 1753;
+const EXPECTED_FINGERPRINT = "839c67d0ab024b5dbfef3b62d2d3dff8";
+const EXPECTED_COLUMNS = 1757;
 const EXPECTED_TABLES = 131;
 /* 0063 adds two, the suspension triggers on eng_customer_users and eng_customer_accounts.
  * 0074 adds two: eng_partner_billing_touch and eng_partner_billing_events_immutable.
