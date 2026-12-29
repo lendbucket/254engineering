@@ -21,6 +21,7 @@ import { orCouldNotTell } from "./lib/reachable.mjs";
 import { napFindings } from "./lib/nap.mjs";
 import { titleProblems, descriptionProblems, duplicateProblems } from "./lib/metadata-rules.mjs";
 import { postingNotices, POSTING_NOTICE_DAYS } from "./lib/posting-notice.mjs";
+import { positions } from "../data/positions.ts";
 
 const BASE = process.env.BASE_URL || AUDIT_BASE_URL;
 
@@ -582,9 +583,21 @@ for (const route of routes) {
   const warnFrom = new Date(today.getTime() + windowDays * 86_400_000).toISOString().slice(0, 10);
 
   const postings = [];
-  for (const row of rows) {
-    if (!row.route.startsWith("/careers")) continue;
+  /*
+   * The sitemap's careers routes plus every declared role page by name, because
+   * a closed role page is noindex and may leave the sitemap while still being
+   * served, and a JobPosting on it is exactly what the closed check must see.
+   */
+  const careersRoutes = [
+    ...new Set([...rows.filter((r) => r.route.startsWith("/careers")).map((r) => r.route), "/careers", ...positions.map((p) => `/careers/${p.slug}`)]),
+  ];
+  for (const route of careersRoutes) {
+    const row = { route };
     const res = await fetch(`${BASE}${row.route}`);
+    if (res.status !== 200) {
+      problems.push(`${route}: HTTP ${res.status} (a careers page the JobPosting check reads)`);
+      continue;
+    }
     const html = await res.text();
     for (const match of html.matchAll(
       /<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
@@ -605,10 +618,25 @@ for (const route of routes) {
    * repository keeps finding. An empty jobs surface while the firm is hiring is
    * itself the thing to go and look at.
    */
-  if (postings.length === 0) {
+  /*
+   * AND WHEN NO POSITION IS OPEN, NONE MAY BE SERVED. Robert's answer 2 of
+   * 2026-12-28 closed both roles. Which roles are open is read from the
+   * DECLARATION in data/positions.ts, never from the pages: with none open the
+   * expectation inverts, and a JobPosting still served is a listing Google
+   * would show for a job the firm is not filling, which is a structured data
+   * policy breach rather than a missing feature.
+   */
+  const openRoles = positions.filter((p) => p.open).length;
+  if (openRoles > 0 && postings.length === 0) {
     problems.push(
-      "careers: no JobPosting markup was served at all. Either every posting has lapsed, or the pages stopped emitting it.",
+      `careers: no JobPosting markup was served at all while ${openRoles} position(s) are declared open. Either every posting has lapsed, or the pages stopped emitting it.`,
     );
+  } else if (openRoles === 0 && postings.length > 0) {
+    problems.push(
+      `careers: ${postings.length} JobPosting node(s) served (${[...new Set(postings.map((p) => p.route))].join(", ")}) while data/positions.ts declares no position open`,
+    );
+  } else if (openRoles === 0) {
+    console.log(`PASS: no position is declared open, and no careers page serves JobPosting markup (${careersRoutes.length} careers route(s) read: ${careersRoutes.join(", ")}).`);
   }
 
   for (const { route, node } of postings) {

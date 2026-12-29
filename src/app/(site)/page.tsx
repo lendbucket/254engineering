@@ -22,6 +22,7 @@ import { regions } from "@/content/regions";
 import { FIRST_TIER_COASTAL, FIRST_TIER_COUNT } from "@/content/windstorm";
 import { responsibleChargeCopy, specialistsCopy } from "@/content/model-copy";
 import { isPrelaunch } from "@/lib/launch";
+import { openPositions } from "@data/positions";
 
 /**
  * The homepage, rebuilt to the approved v5 design.
@@ -62,6 +63,8 @@ export const metadata: Metadata = buildMetadata({
 export default function HomePage() {
   const prelaunch = isPrelaunch();
   const countyCount = regions.reduce((sum, r) => sum + r.counties.length, 0);
+  /* The careers band shows only roles that are open (Robert's answer 2 of 2026-12-28 closed both). */
+  const openRoles = new Set(openPositions().map((p) => p.slug));
 
   return (
     <>
@@ -273,7 +276,8 @@ export default function HomePage() {
         </div>
       </Section>
 
-      {/* Careers */}
+      {/* Careers, only while a role is open. */}
+      {openRoles.size > 0 ? (
       <Section id="careers" tone="deep">
         <div className="flex flex-wrap items-center gap-[clamp(28px,4vw,56px)]">
           <div className="flex-1 basis-[280px]">
@@ -281,7 +285,7 @@ export default function HomePage() {
               Build the firm with us
             </h2>
             <p className="mt-3.5 max-w-[44ch] text-[16px] leading-[1.7] text-slate-fg-muted">
-              The firm is hiring for two roles ahead of launch.
+              {openRoles.size === 1 ? "The firm is hiring for one role." : `The firm is hiring for ${openRoles.size} roles.`}
             </p>
             <Link
               href="/careers"
@@ -291,23 +295,28 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="grid flex-1 basis-[480px] gap-4 sm:grid-cols-2">
-            <RoleCard
-              href="/careers/professional-engineer"
-              icon={ShieldCheckIcon}
-              title="Professional Engineers"
-              body="Remote review work for licensed Texas PEs."
-              chips={["Remote", "Texas PE license"]}
-            />
-            <RoleCard
-              href="/careers/field-inspection-technician"
-              icon={StarIcon}
-              title="Field Inspection Technicians"
-              body="Statewide. Independent contractor, flat rate per inspection."
-              chips={["Statewide", "Independent contractor"]}
-            />
+            {openRoles.has("professional-engineer") ? (
+              <RoleCard
+                href="/careers/professional-engineer"
+                icon={ShieldCheckIcon}
+                title="Professional Engineers"
+                body="Remote review work for licensed Texas PEs."
+                chips={["Remote", "Texas PE license"]}
+              />
+            ) : null}
+            {openRoles.has("field-inspection-technician") ? (
+              <RoleCard
+                href="/careers/field-inspection-technician"
+                icon={StarIcon}
+                title="Field Inspection Technicians"
+                body="Statewide. Independent contractor, flat rate per inspection."
+                chips={["Statewide", "Independent contractor"]}
+              />
+            ) : null}
           </div>
         </div>
       </Section>
+      ) : null}
 
       {/* Waitlist */}
       <section id="waitlist" className="bg-limestone">

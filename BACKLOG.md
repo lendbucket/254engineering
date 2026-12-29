@@ -4,6 +4,23 @@ Work that has been identified and deliberately not built yet. Nothing here is a
 commitment to a date. An item earns a place on this list by having a stated
 reason and, where one exists, the concrete incident that produced it.
 
+## OUTSIDE PROOF: THE THIRD-PARTY LISTINGS, MOSTLY NOT CHECKED
+
+Robert's add-ons of 2026-12-28 (issue #1, 8167192418, item 7, and the digest
+add-on, item 4, U10). The checklist and the status of each listing are in
+`docs/outside-proof.md`. One was read live (the TBPELS roster, whose address and
+phone differ from the site's) and one was read missing (BBB). The rest need a
+sign-in or a script and wait on Robert. Nothing on the site may claim a listing
+on the strength of that file.
+
+## THE X BOOKMARKS DIGEST, 2026-12-28: IDEAS SORTED, NONE BUILT
+
+Robert's order of 2026-12-28 (17:02 Central): read every X bookmark and apply
+it to 254, Sealed Engineering and StampMyPlans. The record is
+`docs/x-bookmarks-digest.md`: what was read and what was not, where Google
+overrules a bookmark, and three lists (use it, already have it, leave it out
+and why). Nothing in it is built. Content items go through section 8 first.
+
 ## SEALNORTH: THE PLATFORM LICENSED TO OTHER REGISTERED FIRMS, SCOPED, NOT BUILT
 
 Robert's ruling of 2026-11-29 (issue #1, 7265982865): build the white label for
