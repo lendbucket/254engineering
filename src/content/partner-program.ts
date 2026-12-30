@@ -309,7 +309,7 @@ export const PARTNER_AUDIENCES: PartnerAudience[] = [
     description:
       "Texas builders and real estate investors: foundation, structural, windstorm and design work from one engineering firm, tracked job by job. See who it is for.",
     eyebrow: "Builders and investors",
-    hero: [{ text: "Engineering for" }, { text: "the houses you" }, { text: "build", big: true }, { text: "buy and renovate" }],
+    hero: [{ text: "Engineering for" }, { text: "the houses you" }, { text: "build,", big: true }, { text: "buy and renovate" }],
     say: "Foundation, structural, windstorm and design work from one firm, with every job tracked on its own in one account.",
     forWhom: "Builders, renovators and real estate investors who need foundation, structural, windstorm and design work across many properties.",
     callTitle: "Work to settle before the walls close",
