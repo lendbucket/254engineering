@@ -5166,8 +5166,12 @@ export const APPLIED = [
       "the partner type check and the bounded answers check.",
     because:
       "PENDING: WRITTEN 2026-12-28 ON feat/partner-application-kinds, FOR ROBERT'S ADD-ON OF 2026-12-28 (P2, one " +
-      "program; plan 8160182249, B3). Not applied to development or production: Robert's rule is no migration " +
-      "without his word by file name, and that word has not been given. Additive: one column with a default every " +
+      "program; plan 8160182249, B3). NOT ON PRODUCTION: Robert's word of 2026-12-30 named this file for " +
+      "development only, and it is not approved for production. ON DEVELOPMENT SINCE 2026-12-30 (Robert's chat " +
+      "counterpart, project ythzaiqeoijlrdibnieo, from a file matching sha256 e1397fe1; read back shape " +
+      "839c67d0ab024b5dbfef3b62d2d3dff8 at 1757 columns, both checks present, the intake function naming " +
+      "partner_type, every prediction met; the four columns read back from this side through the development " +
+      "client the same hour). Additive: one column with a default every " +
       "existing row already meets, three nullable columns, two checks, and the intake function replaced so a " +
       "roofer's sign up writes what it wrote before.",
   },
