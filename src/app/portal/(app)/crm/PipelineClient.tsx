@@ -59,9 +59,15 @@ export function Board({ columns, listHref }: { columns: BoardColumnView[]; listH
     <div>
       <Problem message={error} />
       <Done message={done} />
-      {/* The columns scroll inside their own region at any width, so the page itself never scrolls sideways. */}
+      {/* The columns scroll inside their own region at any width, so the page itself never scrolls sideways.
+          The list is as wide as its columns (w-max), so the region is the one thing that scrolls and the
+          list never clips inside it; native-audit found it clipping on 2026-12-30, the first board with a
+          company on the development sales list. The line above it says the board scrolls (Robert, 2026-12-30). */}
+      <p className="mt-3 text-[13px] text-[var(--secondary)]">
+        {columns.length} stages. Scroll the board sideways to see them all.
+      </p>
       <div role="region" aria-label="Stage board" tabIndex={0} className="mt-3 overflow-x-auto pb-2">
-        <ol className="grid auto-cols-[minmax(260px,1fr)] grid-flow-col gap-4">
+        <ol className="grid w-max min-w-full auto-cols-[minmax(260px,1fr)] grid-flow-col gap-4">
           {columns.map((col) => (
             <li
               key={col.stage}
